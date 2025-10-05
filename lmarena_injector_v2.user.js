@@ -20,10 +20,10 @@
     const CONFIG = {
         SERVER_URL: "ws://localhost:9080/ws",
         
-        // API版本配置（可动态切换）
+        // API version configuration (switchable)
         API_VERSION: 'auto', // 'auto' | 'nextjs-api' | 'api'
         
-        // API端点配置
+        // API endpoint configuration
         API_ENDPOINTS: {
             'nextjs-api': {
                 signup: '/nextjs-api/sign-up',
@@ -37,7 +37,7 @@
             }
         },
         
-        // Next.js Action IDs (从lmarena-fd更新)
+        // Next.js Action IDs (sourced from lmarena-fd)
         NEXT_ACTIONS: {
             signup: '40b0280bb60c443da043f8c177fb444d955700cdef',
             fileSignUrl: '702e4f657b526fa31431e485b8f44c79a52c991e69',
@@ -45,12 +45,12 @@
             verify: '40fc0d1f8f1f9cade86c05d74881beb408c1fbf3c4'
         },
         
-        // 其他配置
+        // Other settings
         REQUIRED_COOKIE: "arena-auth-prod-v1",
         TURNSTILE_SITEKEY: '0x4AAAAAAA65vWDmG-O_lPtT',
-        MAX_MODEL_SEARCH_DEPTH: 15, // 从lmarena-fd借鉴
+        MAX_MODEL_SEARCH_DEPTH: 15, // Borrowed from lmarena-fd
         
-        // 调试模式
+        // Debug mode
         DEBUG: false
     };
 
@@ -60,7 +60,7 @@
     let pendingRequests = [];
     let modelRegistrySent = false;
     let latestTurnstileToken = null;
-    let currentAPIVersion = null; // 动态存储当前使用的API版本
+    let currentAPIVersion = null; // Track the API version currently in use
     const activeFetchControllers = new Map();
 
     // ==================== LOGGING UTILITIES ====================
@@ -82,7 +82,7 @@
 
         log.info('Auto-detecting API version...');
         
-        // 优先尝试新版本
+        // Prefer the newest version first
         for (const version of ['nextjs-api', 'api']) {
             try {
                 const endpoint = CONFIG.API_ENDPOINTS[version];
@@ -93,7 +93,7 @@
                     mode: 'cors'
                 });
                 
-                if (response.ok || response.status === 405) { // 405 也表示端点存在
+                if (response.ok || response.status === 405) { // 405 implies the endpoint exists
                     currentAPIVersion = version;
                     log.success(`✅ Detected API version: ${version}`);
                     return version;
@@ -103,7 +103,7 @@
             }
         }
         
-        // 默认使用新版本
+        // Default to the newer version
         currentAPIVersion = 'nextjs-api';
         log.warn(`Failed to detect API version, defaulting to: ${currentAPIVersion}`);
         return currentAPIVersion;
@@ -111,13 +111,13 @@
 
     function getAPIEndpoint(type) {
         if (!currentAPIVersion) {
-            currentAPIVersion = 'nextjs-api'; // 默认值
+            currentAPIVersion = 'nextjs-api'; // Default fallback
         }
         const endpoints = CONFIG.API_ENDPOINTS[currentAPIVersion];
         return `${endpoints.base}${endpoints[type]}`;
     }
 
-    // ==================== ENHANCED MODEL EXTRACTION (从lmarena-fd借鉴) ====================
+    // ==================== ENHANCED MODEL EXTRACTION (inspired by lmarena-fd) ====================
     function extractModelRegistry() {
         log.info('🔍 Extracting model registry using enhanced algorithm...');
 
@@ -128,7 +128,7 @@
             for (const script of scripts) {
                 const content = script.textContent || script.innerHTML;
                 
-                // 方法1: 使用 self.__next_f.push 模式（从lmarena-fd）
+                // Method 1: look for the self.__next_f.push pattern (from lmarena-fd)
                 const regex = /self\.__next_f\.push\(\[(\d+),"([^"]+?):(.*?)"\]\)/g;
                 let match;
                 
@@ -141,7 +141,7 @@
                         log.debug(`Found potential model data in module ${moduleNumber}`);
                         
                         try {
-                            // 反转义数据
+                            // Unescape the embedded data
                             const unescapedData = moduleDataStr
                                 .replace(/\\"/g, '"')
                                 .replace(/\\\\/g, '\\')
@@ -151,7 +151,7 @@
                             
                             const parsedData = JSON.parse(unescapedData);
                             
-                            // 深度递归搜索（最大深度15层）
+                            // Deep recursive search (up to 15 levels)
                             modelData = findModelsRecursively(parsedData);
                             if (modelData && modelData.length > 0) {
                                 log.success(`✅ Found ${modelData.length} models using __next_f method`);
@@ -160,7 +160,7 @@
                         } catch (parseError) {
                             log.debug(`Parse error in module ${moduleNumber}: ${parseError.message}`);
                             
-                            // 备用方法：尝试提取JSON数组
+                            // Fallback: attempt to parse JSON arrays
                             try {
                                 const bracketMatch = moduleDataStr.match(/(\[.*\])/);
                                 if (bracketMatch) {
@@ -176,7 +176,7 @@
                                     }
                                 }
                             } catch (altError) {
-                                // 静默失败，继续尝试其他方法
+                                // Fail quietly and try another approach
                             }
                         }
                     }
@@ -185,14 +185,14 @@
                 if (modelData) break;
             }
 
-            // 方法2: 如果上述方法失败，尝试搜索initialState（备用）
+            // Method 2: scan for initialState blobs if the above fails
             if (!modelData || modelData.length === 0) {
                 log.info('Trying fallback extraction method...');
                 for (const script of scripts) {
                     const content = script.textContent || script.innerHTML;
                     if (content.includes('initialState') || content.includes('initialModels')) {
                         try {
-                            // 尝试提取大的JSON块
+                            // Try extracting large JSON chunks
                             const jsonMatch = content.match(/\{[\s\S]*"initialState"[\s\S]*\}/);
                             if (jsonMatch) {
                                 const jsonStr = jsonMatch[0];
@@ -204,7 +204,7 @@
                                 }
                             }
                         } catch (e) {
-                            // 继续尝试其他脚本
+                            // Continue checking other script tags
                         }
                     }
                 }
@@ -215,13 +215,13 @@
                 return null;
             }
 
-            // 构建模型注册表
+            // Build the model registry
             const registry = {};
             modelData.forEach(model => {
                 if (!model || typeof model !== 'object' || !model.publicName) return;
-                if (registry[model.publicName]) return; // 避免重复
+                if (registry[model.publicName]) return; // Skip duplicates
 
-                // 确定模型类型
+                // Determine the model type
                 let type = 'chat';
                 if (model.capabilities && model.capabilities.outputCapabilities) {
                     if (model.capabilities.outputCapabilities.image) type = 'image';
@@ -243,17 +243,17 @@
         }
     }
 
-    // 递归搜索模型数据（支持深度15层）
+    // Recursively search for model data (up to 15 levels)
     function findModelsRecursively(obj, depth = 0) {
         if (depth > CONFIG.MAX_MODEL_SEARCH_DEPTH) return null;
         if (!obj || typeof obj !== 'object') return null;
         
-        // 检查多种可能的属性名
+        // Check multiple property names
         const modelKeys = ['initialModels', 'initialState', 'models', 'modelList'];
         for (const key of modelKeys) {
             if (obj[key] && Array.isArray(obj[key])) {
                 const models = obj[key];
-                // 验证是否是有效的模型数组
+                // Validate that it is a usable model array
                 if (models.length > 0 && models[0] && 
                     (models[0].publicName || models[0].name || models[0].id)) {
                     log.debug(`Found models at depth ${depth} with key "${key}"`);
@@ -262,7 +262,7 @@
             }
         }
         
-        // 在数组中递归搜索
+        // Recurse into arrays
         if (Array.isArray(obj)) {
             for (const item of obj) {
                 const result = findModelsRecursively(item, depth + 1);
@@ -270,7 +270,7 @@
             }
         }
         
-        // 在对象属性中递归搜索
+        // Recurse into object properties
         for (const key in obj) {
             if (obj.hasOwnProperty(key)) {
                 const result = findModelsRecursively(obj[key], depth + 1);
@@ -562,7 +562,7 @@
     async function performAuthentication(turnstileToken) {
         log.info(`🔐 Starting authentication process with Turnstile token...`);
 
-        // 确保API版本已检测
+        // Ensure API version detection has completed
         if (!currentAPIVersion) {
             await detectAPIVersion();
         }
@@ -1017,7 +1017,7 @@
 
             await ensureAuthenticationReady(requestId);
             
-            // 确保API版本已检测
+            // Ensure API version detection has completed
             if (!currentAPIVersion) {
                 await detectAPIVersion();
             }
@@ -1289,7 +1289,7 @@
         socket.onopen = async () => {
             log.success("✅ Connection established with local server.");
 
-            // 检测API版本
+            // Detect the API version
             await detectAPIVersion();
 
             sendReconnectionHandshake();

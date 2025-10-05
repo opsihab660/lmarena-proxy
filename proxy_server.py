@@ -21,48 +21,48 @@ from datetime import datetime, timedelta
 from collections import defaultdict, deque
 import threading
 from pathlib import Path
-import aiohttp  # 如果用于发送HTTP告警，需要先 pip install aiohttp
+import aiohttp  # If you want to send HTTP alerts, install aiohttp first
 import gzip
 import shutil
 from prometheus_client import Counter, Histogram, Gauge, generate_latest, CONTENT_TYPE_LATEST
 
 # --- Configuration ---
-# 配置项集中管理
+# Centralized configuration
 class Config:
-    # 日志配置
+    # Logging configuration
     LOG_DIR = Path("logs")
     REQUEST_LOG_FILE = "requests.jsonl"
     ERROR_LOG_FILE = "errors.jsonl"
     MAX_LOG_SIZE = 50 * 1024 * 1024  # 50MB
-    MAX_LOG_FILES = 50  # 保留最多10个历史日志文件
+    MAX_LOG_FILES = 50  # Keep up to 50 historical log files
     
-    # 服务器配置
+    # Server configuration
     HOST = "0.0.0.0"
     PORT = 9080
     
-    # 请求配置
+    # Request configuration
     BACKPRESSURE_QUEUE_SIZE = 5
     REQUEST_TIMEOUT_SECONDS = 180
-    MAX_CONCURRENT_REQUESTS = 20  # 最大并发请求数
+    MAX_CONCURRENT_REQUESTS = 20  # Maximum concurrent requests
     
-    # 监控配置
-    STATS_UPDATE_INTERVAL = 5  # 统计更新间隔（秒）
-    CLEANUP_INTERVAL = 300  # 清理间隔（秒）
+    # Monitoring configuration
+    STATS_UPDATE_INTERVAL = 5  # Statistics update interval (seconds)
+    CLEANUP_INTERVAL = 300  # Cleanup interval (seconds)
     
-    # 内存限制
+    # Memory limits
     MAX_ACTIVE_REQUESTS = 100
-    MAX_LOG_MEMORY_ITEMS = 1000  # 内存中保留的最大日志条目
-    MAX_REQUEST_DETAILS = 500  # 保留的请求详情数量
+    MAX_LOG_MEMORY_ITEMS = 1000  # Maximum log entries kept in memory
+    MAX_REQUEST_DETAILS = 500  # Number of request details to retain
 
-    # 网络配置
-    MANUAL_IP = None  # 手动指定IP地址，如 "192.168.0.1"
+    # Network configuration
+    MANUAL_IP = None  # Manually set an IP address, e.g. "192.168.0.1"
 
-# 确保日志目录存在
+# Ensure the log directory exists
 Config.LOG_DIR.mkdir(exist_ok=True)
 
-# --- 动态配置管理 ---
+# --- Dynamic configuration management ---
 class ConfigManager:
-    """管理可动态修改的配置"""
+    """Manage dynamically changeable configuration"""
 
     def __init__(self):
         self.config_file = Config.LOG_DIR / "config.json"
@@ -78,37 +78,37 @@ class ConfigManager:
                 "backpressure_queue_size": Config.BACKPRESSURE_QUEUE_SIZE
             },
             "quick_links": [
-                {"name": "监控面板", "url": "/monitor", "icon": "📊"},
-                {"name": "健康检查", "url": "/health", "icon": "🏥"}, 
+                {"name": "Monitoring Dashboard", "url": "/monitor", "icon": "📊"},
+                {"name": "Health Check", "url": "/health", "icon": "🏥"}, 
                 {"name": "Prometheus", "url": "/metrics", "icon": "📈"},
-                {"name": "API文档", "url": "/monitor#api-docs", "icon": "📚"}
+                {"name": "API Docs", "url": "/monitor#api-docs", "icon": "📚"}
             ]
         }
         self.load_config()
 
     def load_config(self):
-        """从文件加载配置"""
+        """Load configuration from file"""
         if self.config_file.exists():
             try:
                 with open(self.config_file, 'r', encoding='utf-8') as f:
                     saved_config = json.load(f)
-                    # 深度合并配置
+                    # Deep merge configuration
                     self._deep_merge(self.dynamic_config, saved_config)
-                    logging.info("已加载保存的配置")
+                    logging.info("Loaded saved configuration")
             except Exception as e:
-                logging.error(f"加载配置文件失败: {e}")
+                logging.error(f"Failed to load configuration file: {e}")
 
     def save_config(self):
-        """保存配置到文件"""
+        """Save configuration to file"""
         try:
             with open(self.config_file, 'w', encoding='utf-8') as f:
                 json.dump(self.dynamic_config, f, ensure_ascii=False, indent=2)
-            logging.info("配置已保存")
+            logging.info("Configuration saved")
         except Exception as e:
-            logging.error(f"保存配置文件失败: {e}")
+            logging.error(f"Failed to save configuration file: {e}")
 
     def _deep_merge(self, target, source):
-        """深度合并字典"""
+        """Deep merge dictionaries"""
         for key, value in source.items():
             if key in target and isinstance(target[key], dict) and isinstance(value, dict):
                 self._deep_merge(target[key], value)
@@ -116,7 +116,7 @@ class ConfigManager:
                 target[key] = value
 
     def get(self, path: str, default=None):
-        """获取配置值，支持点号路径如 'network.manual_ip'"""
+        """Retrieve a value using dot notation like 'network.manual_ip'"""
         keys = path.split('.')
         value = self.dynamic_config
         for key in keys:
@@ -127,7 +127,7 @@ class ConfigManager:
         return value
 
     def set(self, path: str, value):
-        """设置配置值"""
+        """Set a configuration value"""
         keys = path.split('.')
         target = self.dynamic_config
         for key in keys[:-1]:
@@ -138,7 +138,7 @@ class ConfigManager:
         self.save_config()
 
     def get_display_ip(self):
-        """获取显示用的IP地址"""
+        """Get the IP address to display"""
         if self.get('network.manual_ip'):
             return self.get('network.manual_ip')
         elif self.get('network.auto_detect_ip', True):
@@ -147,40 +147,40 @@ class ConfigManager:
             return "localhost"
 
 
-# 创建全局配置管理器
+# Create a global config manager
 config_manager = ConfigManager()
 
 
 def get_local_ip():
-    """获取本机局域网IP地址"""
+    """Get the local LAN IP address"""
     import socket
     import platform
 
-    # 检查是否有config_manager并且有手动配置的IP
+    # Check whether a manual IP is configured
     if 'config_manager' in globals():
         manual_ip = config_manager.get('network.manual_ip')
         if manual_ip:
             return manual_ip
 
-    # 获取所有可能的IP地址
+    # Gather all possible IP addresses
     ips = []
 
     try:
-        # 方法1：获取所有网络接口的IP
+        # Method 1: enumerate IPs from all network interfaces
         hostname = socket.gethostname()
         all_ips = socket.gethostbyname_ex(hostname)[2]
 
-        # 过滤出局域网IP（排除虚拟网卡）
+        # Filter for LAN IPs (excluding virtual adapters)
         for ip in all_ips:
-            # 排除回环地址和Clash虚拟网卡地址
+            # Skip loopback and Clash virtual adapter addresses
             if not ip.startswith('127.') and not ip.startswith('198.18.'):
-                # 检查是否是私有IP地址
+                # Check whether the address is private
                 parts = ip.split('.')
                 if len(parts) == 4:
                     first_octet = int(parts[0])
                     second_octet = int(parts[1])
 
-                    # 检查是否是私有IP范围
+                    # Confirm it is inside a private range
                     # 10.0.0.0 - 10.255.255.255
                     # 172.16.0.0 - 172.31.255.255
                     # 192.168.0.0 - 192.168.255.255
@@ -189,50 +189,50 @@ def get_local_ip():
                             (first_octet == 192 and second_octet == 168)):
                         ips.append(ip)
 
-        # 如果找到了局域网IP，返回第一个（通常是最主要的）
+        # Return the first LAN IP (typically the primary one)
         if ips:
-            # 优先返回192.168开头的地址
+            # Prefer addresses starting with 192.168
             for ip in ips:
                 if ip.startswith('192.168.'):
                     return ip
             return ips[0]
 
-        # 方法2：如果上面的方法失败，尝试连接外部服务器的方法
+        # Method 2: try connecting to an external server
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(("223.5.5.5", 80))  # 使用阿里DNS而不是Google
+        s.connect(("223.5.5.5", 80))  # Use AliDNS instead of Google
         local_ip = s.getsockname()[0]
         s.close()
 
-        # 再次检查是否是Clash地址
+        # Double-check that it is not a Clash address
         if not local_ip.startswith('198.18.'):
             return local_ip
 
     except Exception as e:
-        logging.warning(f"获取IP地址失败: {e}")
+        logging.warning(f"Failed to obtain IP address: {e}")
 
-    # 如果所有方法都失败，返回localhost
+    # Return localhost if every method fails
     return "127.0.0.1"
 
-# 配置Python日志系统
+# Configure Python logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s.%(msecs)03d - %(levelname)s - [%(funcName)s:%(lineno)d] - %(message)s',
     datefmt='%H:%M:%S',
     handlers=[
-        logging.StreamHandler(),  # 控制台输出
-        logging.FileHandler(Config.LOG_DIR / "server.log", encoding='utf-8')  # 文件输出
+        logging.StreamHandler(),  # Console output
+        logging.FileHandler(Config.LOG_DIR / "server.log", encoding='utf-8')  # File output
     ]
 )
 
 # --- Prometheus Metrics ---
-# 请求计数器
+# Request counters
 request_count = Counter(
     'lmarena_requests_total', 
     'Total number of requests',
     ['model', 'status', 'type']
 )
 
-# 请求持续时间直方图
+# Request duration histogram
 request_duration = Histogram(
     'lmarena_request_duration_seconds',
     'Request duration in seconds',
@@ -240,33 +240,33 @@ request_duration = Histogram(
     buckets=(0.1, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0, float("inf"))
 )
 
-# 活跃请求数量
+# Active request count
 active_requests_gauge = Gauge(
     'lmarena_active_requests',
     'Number of active requests'
 )
 
-# Token使用计数器
+# Token usage counters
 token_usage = Counter(
     'lmarena_tokens_total',
     'Total number of tokens used',
     ['model', 'token_type']  # token_type: input/output
 )
 
-# WebSocket连接状态
+# WebSocket connection status
 websocket_status = Gauge(
     'lmarena_websocket_connected',
     'WebSocket connection status (1=connected, 0=disconnected)'
 )
 
-# 错误计数器
+# Error counters
 error_count = Counter(
     'lmarena_errors_total',
     'Total number of errors',
     ['error_type', 'model']
 )
 
-# 模型注册数量
+# Model registry size
 model_registry_gauge = Gauge(
     'lmarena_models_registered',
     'Number of registered models'
@@ -275,7 +275,7 @@ model_registry_gauge = Gauge(
 # --- Request Details Storage ---
 @dataclass
 class RequestDetails:
-    """存储请求的详细信息"""
+    """Store detailed request information"""
     request_id: str
     timestamp: float
     model: str
@@ -290,19 +290,19 @@ class RequestDetails:
     headers: dict
     
 class RequestDetailsStorage:
-    """管理请求详情的存储"""
+    """Manage request detail storage"""
     def __init__(self, max_size: int = Config.MAX_REQUEST_DETAILS):
         self.details: Dict[str, RequestDetails] = {}
         self.order: deque = deque(maxlen=max_size)
         self._lock = threading.Lock()
     
     def add(self, details: RequestDetails):
-        """添加请求详情"""
+        """Add a request detail"""
         with self._lock:
             if details.request_id in self.details:
                 return
             
-            # 如果达到最大容量，删除最旧的
+            # Remove the oldest when capacity is reached
             if len(self.order) >= self.order.maxlen:
                 oldest_id = self.order[0]
                 if oldest_id in self.details:
@@ -312,22 +312,22 @@ class RequestDetailsStorage:
             self.order.append(details.request_id)
     
     def get(self, request_id: str) -> Optional[RequestDetails]:
-        """获取请求详情"""
+        """Get a request detail"""
         with self._lock:
             return self.details.get(request_id)
     
     def get_recent(self, limit: int = 100) -> list:
-        """获取最近的请求详情"""
+        """Get the most recent request details"""
         with self._lock:
             recent_ids = list(self.order)[-limit:]
             return [self.details[id] for id in reversed(recent_ids) if id in self.details]
 
-# 创建请求详情存储
+# Create the request detail store
 request_details_storage = RequestDetailsStorage()
 
-# --- 日志管理器 ---
+# --- Log manager ---
 class LogManager:
-    """管理JSON Lines格式的日志文件"""
+    """Manage JSON Lines log files"""
     
     def __init__(self):
         self.request_log_path = Config.LOG_DIR / Config.REQUEST_LOG_FILE
@@ -336,68 +336,68 @@ class LogManager:
         self._check_and_rotate()
     
     def _check_and_rotate(self):
-        """检查并轮转日志文件"""
+        """Check and rotate log files"""
         for log_path in [self.request_log_path, self.error_log_path]:
             if log_path.exists() and log_path.stat().st_size > Config.MAX_LOG_SIZE:
                 self._rotate_log(log_path)
     
     def _rotate_log(self, log_path: Path):
-        """轮转日志文件"""
+        """Rotate the log file"""
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         rotated_path = log_path.with_suffix(f".{timestamp}.jsonl")
         
-        # 移动当前日志文件
+        # Move the current log file
         shutil.move(log_path, rotated_path)
         
-        # 压缩旧日志
+        # Compress the rotated log
         with open(rotated_path, 'rb') as f_in:
             with gzip.open(f"{rotated_path}.gz", 'wb') as f_out:
                 shutil.copyfileobj(f_in, f_out)
         
-        # 删除未压缩的文件
+        # Delete the uncompressed file
         rotated_path.unlink()
         
-        # 清理旧日志文件
+        # Clean up old log files
         self._cleanup_old_logs()
     
     def _cleanup_old_logs(self):
-        """清理旧的日志文件"""
+        """Prune old log files"""
         log_files = sorted(Config.LOG_DIR.glob("*.jsonl.gz"), key=lambda x: x.stat().st_mtime)
         
-        # 保留最新的N个文件
+        # Keep only the newest N files
         while len(log_files) > Config.MAX_LOG_FILES:
             oldest_file = log_files.pop(0)
             oldest_file.unlink()
-            logging.info(f"删除旧日志文件: {oldest_file}")
+            logging.info(f"Deleted old log file: {oldest_file}")
     
     def write_request_log(self, log_entry: dict):
-        """写入请求日志"""
+        """Write a request log"""
         with self._lock:
             self._check_and_rotate()
             with open(self.request_log_path, 'a', encoding='utf-8') as f:
                 f.write(json.dumps(log_entry, ensure_ascii=False) + '\n')
     
     def write_error_log(self, log_entry: dict):
-        """写入错误日志"""
+        """Write an error log"""
         with self._lock:
             self._check_and_rotate()
             with open(self.error_log_path, 'a', encoding='utf-8') as f:
                 f.write(json.dumps(log_entry, ensure_ascii=False) + '\n')
     
     def read_request_logs(self, limit: int = 100, offset: int = 0, model: str = None) -> list:
-        """读取请求日志"""
+        """Read request logs"""
         logs = []
         
-        # 读取当前日志文件
+        # Read the current log file
         if self.request_log_path.exists():
             with open(self.request_log_path, 'r', encoding='utf-8') as f:
                 all_lines = f.readlines()
                 
-                # 反向读取（最新的在前）
+                # Read in reverse order (newest first)
                 for line in reversed(all_lines):
                     try:
                         log = json.loads(line.strip())
-                        if log.get('type') == 'request_end':  # 只返回完成的请求
+                        if log.get('type') == 'request_end':  # Only return completed requests
                             if model and log.get('model') != model:
                                 continue
                             logs.append(log)
@@ -406,18 +406,18 @@ class LogManager:
                     except json.JSONDecodeError:
                         continue
         
-        # 返回指定范围的日志
+        # Return logs within the requested range
         return logs[offset:offset + limit]
     
     def read_error_logs(self, limit: int = 50) -> list:
-        """读取错误日志"""
+        """Read error logs"""
         logs = []
         
         if self.error_log_path.exists():
             with open(self.error_log_path, 'r', encoding='utf-8') as f:
                 all_lines = f.readlines()
                 
-                # 反向读取（最新的在前）
+                # Read in reverse order (newest first)
                 for line in reversed(all_lines[-limit:]):
                     try:
                         log = json.loads(line.strip())
@@ -427,26 +427,26 @@ class LogManager:
         
         return logs
 
-# 创建全局日志管理器
+# Create the global log manager
 log_manager = LogManager()
 
-# --- 性能监控 ---
+# --- Performance monitoring ---
 class PerformanceMonitor:
-    """简化的性能监控器"""
+    """Lightweight performance monitor"""
     
     def __init__(self):
         self.request_times = deque(maxlen=1000)
         self.model_stats = defaultdict(lambda: {'count': 0, 'errors': 0})
     
     def record_request(self, model: str, duration: float, success: bool):
-        """记录请求性能"""
+        """Record request performance"""
         self.request_times.append(duration)
         self.model_stats[model]['count'] += 1
         if not success:
             self.model_stats[model]['errors'] += 1
     
     def get_stats(self) -> dict:
-        """获取基本统计"""
+        """Get basic statistics"""
         if not self.request_times:
             return {'avg_response_time': 0}
         return {
@@ -454,10 +454,10 @@ class PerformanceMonitor:
         }
 
 
-# 创建性能监控器
+# Create the performance monitor
 performance_monitor = PerformanceMonitor()
 
-# --- WebSocket心跳管理 ---
+# --- WebSocket heartbeat management ---
 class WebSocketHeartbeat:
     def __init__(self, interval: int = 30):
         self.interval = interval
@@ -467,42 +467,42 @@ class WebSocketHeartbeat:
         self.max_missed_pongs = 3
 
     async def start_heartbeat(self, ws: WebSocket):
-        """启动心跳任务"""
+        """Start the heartbeat task"""
         while not SHUTTING_DOWN and ws:
             try:
                 current_time = time.time()
 
-                # 检查是否收到pong响应
+                # Check whether a pong was received
                 if current_time - self.last_pong > self.interval * 2:
                     self.missed_pongs += 1
                     if self.missed_pongs >= self.max_missed_pongs:
-                        logging.warning("心跳超时，浏览器可能已断线")
+                        logging.warning("Heartbeat timed out; the browser may be disconnected")
                         await self.notify_disconnect()
                         break
 
-                # 发送ping
+                # Send a ping
                 await ws.send_text(json.dumps({"type": "ping", "timestamp": current_time}))
                 self.last_ping = current_time
 
                 await asyncio.sleep(self.interval)
 
             except Exception as e:
-                logging.error(f"心跳发送失败: {e}")
+                logging.error(f"Failed to send heartbeat: {e}")
                 break
 
     def handle_pong(self):
-        """处理pong响应"""
+        """Handle the pong response"""
         self.last_pong = time.time()
         self.missed_pongs = 0
 
     async def notify_disconnect(self):
-        """通知监控面板连接断开"""
-        logging.warning("浏览器WebSocket心跳超时")
+        """Notify the monitor dashboard about the disconnect"""
+        logging.warning("Browser WebSocket heartbeat timed out")
 
 
 
 
-# --- 实时统计数据结构 ---
+# --- Real-time statistics data structure ---
 @dataclass
 class RealtimeStats:
     active_requests: Dict[str, dict] = field(default_factory=dict)
@@ -513,7 +513,7 @@ class RealtimeStats:
     }))
     
     def cleanup_old_requests(self):
-        """清理超时的活跃请求"""
+        """Clean up timed-out active requests"""
         current_time = time.time()
         timeout_requests = []
         
@@ -522,30 +522,30 @@ class RealtimeStats:
                 timeout_requests.append(req_id)
         
         for req_id in timeout_requests:
-            logging.warning(f"清理超时请求: {req_id}")
+            logging.warning(f"Cleaning up timed-out request: {req_id}")
             del self.active_requests[req_id]
 
 realtime_stats = RealtimeStats()
 
-# --- 清理任务 ---
+# --- Cleanup task ---
 async def periodic_cleanup():
-    """定期清理任务"""
+    """Periodic cleanup task"""
     while not SHUTTING_DOWN:
         try:
-            # 清理超时的活跃请求
+            # Clean up timed-out active requests
             realtime_stats.cleanup_old_requests()
             
-            # 触发日志轮转检查
+            # Trigger log rotation checks
             log_manager._check_and_rotate()
             
-            # 更新Prometheus指标
+            # Update Prometheus metrics
             active_requests_gauge.set(len(realtime_stats.active_requests))
             model_registry_gauge.set(len(MODEL_REGISTRY))
             
-            logging.info(f"清理任务执行完成. 活跃请求: {len(realtime_stats.active_requests)}")
+            logging.info(f"Cleanup task completed. Active requests: {len(realtime_stats.active_requests)}")
             
         except Exception as e:
-            logging.error(f"清理任务出错: {e}")
+            logging.error(f"Cleanup task failed: {e}")
         
         await asyncio.sleep(Config.CLEANUP_INTERVAL)
 
@@ -600,7 +600,7 @@ class PersistentRequest:
     last_activity_at: Optional[float] = None
     model_name: str = ""
     is_streaming: bool = True
-    accumulated_response: str = ""  # 存储响应内容
+    accumulated_response: str = ""  # Store response content
 
 
 class PersistentRequestManager:
@@ -612,7 +612,7 @@ class PersistentRequestManager:
                     model_name: str, is_streaming: bool) -> PersistentRequest:
         """Add a new request to be tracked"""
         async with self._lock:
-            # 检查是否超过最大并发数
+            # Enforce the maximum concurrency limit
             if len(self.active_requests) >= Config.MAX_CONCURRENT_REQUESTS:
                 raise HTTPException(status_code=503, detail="Too many concurrent requests")
             
@@ -625,7 +625,7 @@ class PersistentRequestManager:
             )
             self.active_requests[request_id] = persistent_req
             
-            # 更新Prometheus指标
+            # Update Prometheus metrics
             active_requests_gauge.inc()
             
             logging.info(f"REQUEST_MGR: Added request {request_id} for tracking")
@@ -727,7 +727,7 @@ class PersistentRequestManager:
 
 # --- Logging Functions ---
 def log_request_start(request_id: str, model: str, params: dict, messages: list = None):
-    """记录请求开始"""
+    """Log request start"""
     request_info = {
         'id': request_id,
         'model': model,
@@ -739,7 +739,7 @@ def log_request_start(request_id: str, model: str, params: dict, messages: list 
     
     realtime_stats.active_requests[request_id] = request_info
     
-    # 写入日志文件
+    # Write to the log file
     log_entry = {
         'type': 'request_start',
         'timestamp': time.time(),
@@ -751,14 +751,14 @@ def log_request_start(request_id: str, model: str, params: dict, messages: list 
     
 def log_request_end(request_id: str, success: bool, input_tokens: int = 0, 
                    output_tokens: int = 0, error: str = None, response_content: str = ""):
-    """记录请求结束"""
+    """Log request completion"""
     if request_id not in realtime_stats.active_requests:
         return
         
     req = realtime_stats.active_requests[request_id]
     duration = time.time() - req['start_time']
     
-    # 更新实时统计
+    # Update real-time statistics
     req['status'] = 'success' if success else 'failed'
     req['duration'] = duration
     req['input_tokens'] = input_tokens
@@ -767,10 +767,10 @@ def log_request_end(request_id: str, success: bool, input_tokens: int = 0,
     req['end_time'] = time.time()
     req['response_content'] = response_content
     
-    # 添加到最近请求列表
+    # Add to the recent request list
     realtime_stats.recent_requests.append(req.copy())
     
-    # 更新模型统计
+    # Update model statistics
     model = req['model']
     stats = realtime_stats.model_usage[model]
     stats['requests'] += 1
@@ -779,16 +779,16 @@ def log_request_end(request_id: str, success: bool, input_tokens: int = 0,
     else:
         stats['errors'] += 1
     
-    # 记录性能
+    # Record performance
     performance_monitor.record_request(model, duration, success)
     
-    # 更新Prometheus指标
+    # Update Prometheus metrics
     request_count.labels(model=model, status='success' if success else 'failed', type='chat').inc()
     request_duration.labels(model=model, type='chat').observe(duration)
     token_usage.labels(model=model, token_type='input').inc(input_tokens)
     token_usage.labels(model=model, token_type='output').inc(output_tokens)
     
-    # 保存请求详情
+    # Persist the request details
     details = RequestDetails(
         request_id=request_id,
         timestamp=req['start_time'],
@@ -800,12 +800,12 @@ def log_request_end(request_id: str, success: bool, input_tokens: int = 0,
         error=error,
         request_params=req.get('params', {}),
         request_messages=req.get('messages', []),
-        response_content=response_content[:5000],  # 限制长度
+        response_content=response_content[:5000],  # Limit stored length
         headers={}
     )
     request_details_storage.add(details)
     
-    # 写入日志文件
+    # Write to the log file
     log_entry = {
         'type': 'request_end',
         'timestamp': time.time(),
@@ -820,11 +820,11 @@ def log_request_end(request_id: str, success: bool, input_tokens: int = 0,
     }
     log_manager.write_request_log(log_entry)
     
-    # 从活动请求中移除
+    # Remove from active request tracking
     del realtime_stats.active_requests[request_id]
 
 def log_error(request_id: str, error_type: str, error_message: str, stack_trace: str = ""):
-    """记录错误日志"""
+    """Log an error entry"""
     error_data = {
         'timestamp': time.time(),
         'request_id': request_id,
@@ -835,11 +835,11 @@ def log_error(request_id: str, error_type: str, error_message: str, stack_trace:
     
     realtime_stats.recent_errors.append(error_data)
     
-    # 更新Prometheus指标
+    # Update Prometheus metrics
     model = realtime_stats.active_requests.get(request_id, {}).get('model', 'unknown')
     error_count.labels(error_type=error_type, model=model).inc()
     
-    # 写入错误日志文件
+    # Write to the error log file
     log_manager.write_error_log(error_data)
 
 # --- Model Registry ---
@@ -897,12 +897,12 @@ response_channels: dict[str, asyncio.Queue] = {}  # Keep for backward compatibil
 request_manager = PersistentRequestManager()
 background_tasks: Set[asyncio.Task] = set()
 SHUTTING_DOWN = False
-monitor_clients: Set[WebSocket] = set()  # 监控客户端连接
-startup_time = time.time()  # 服务器启动时间
+monitor_clients: Set[WebSocket] = set()  # Connected monitor clients
+startup_time = time.time()  # Server startup timestamp
 
 # --- Helper Functions for Monitoring ---
 async def broadcast_to_monitors(data: dict):
-    """向所有监控客户端广播数据"""
+    """Broadcast data to all monitor clients"""
     if not monitor_clients:
         return
         
@@ -913,7 +913,7 @@ async def broadcast_to_monitors(data: dict):
         except:
             disconnected.append(client)
     
-    # 清理断开的连接
+    # Remove disconnected clients
     for client in disconnected:
         monitor_clients.discard(client)
 
@@ -921,95 +921,95 @@ async def broadcast_to_monitors(data: dict):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global MODEL_REGISTRY, request_manager, startup_time
-    logging.info(f"服务器正在启动...")
+    logging.info(f"Server is starting...")
     startup_time = time.time()
 
-    # 显示访问地址
+    # Display access URLs
     local_ip = get_local_ip()
     logging.info(f"🌐 Server access URLs:")
     logging.info(f"  - Local: http://localhost:{Config.PORT}")
     logging.info(f"  - Network: http://{local_ip}:{Config.PORT}")
     logging.info(f"📱 Use the Network URL to access from your phone on the same WiFi")
 
-    # === 添加详细的端点说明 ===
+    # === Detailed endpoint summary ===
     logging.info(f"\n📋 Available Endpoints:")
     logging.info(f"  🖥️  Monitor Dashboard: http://{local_ip}:{Config.PORT}/monitor")
-    logging.info(f"     实时监控面板，查看系统状态、请求日志、性能指标")
+    logging.info(f"     /monitor -> Live dashboard for status, logs, and metrics")
 
     logging.info(f"\n  📊 Metrics & Health:")
     logging.info(f"     - Prometheus Metrics: http://{local_ip}:{Config.PORT}/metrics")
-    logging.info(f"       Prometheus格式的性能指标，可接入Grafana")
+    logging.info(f"       /metrics -> Prometheus metrics for Grafana")
     logging.info(f"     - Health Check: http://{local_ip}:{Config.PORT}/health")
-    logging.info(f"       基础健康检查")
+    logging.info(f"       /health -> Basic health check")
 
     logging.info(f"\n  🤖 AI API:")
     logging.info(f"     - Chat Completions: POST http://{local_ip}:{Config.PORT}/v1/chat/completions")
-    logging.info(f"       OpenAI兼容的聊天API")
+    logging.info(f"       /v1/chat/completions -> OpenAI compatible chat API")
     logging.info(f"     - List Models: GET http://{local_ip}:{Config.PORT}/v1/models")
-    logging.info(f"       获取可用模型列表")
+    logging.info(f"       /v1/models -> Available model list")
     logging.info(f"     - Refresh Models: POST http://{local_ip}:{Config.PORT}/v1/refresh-models")
-    logging.info(f"       刷新模型列表")
+    logging.info(f"       /v1/refresh-models -> Refresh model registry")
 
     logging.info(f"\n  📈 Statistics:")
     logging.info(f"     - Stats Summary: http://{local_ip}:{Config.PORT}/api/stats/summary")
-    logging.info(f"       24小时统计摘要")
+    logging.info(f"       /monitor/api/summary -> 24 hour summary")
     logging.info(f"     - Request Logs: http://{local_ip}:{Config.PORT}/api/logs/requests")
-    logging.info(f"       请求日志API")
+    logging.info(f"       /monitor/api/request-logs -> Request logs API")
     logging.info(f"     - Error Logs: http://{local_ip}:{Config.PORT}/api/logs/errors")
-    logging.info(f"       错误日志API")
+    logging.info(f"       /monitor/api/error-logs -> Error logs API")
     logging.info(f"     - Alerts: http://{local_ip}:{Config.PORT}/api/alerts")
-    logging.info(f"       系统告警历史")
+    logging.info(f"       /monitor/api/alerts -> Alert history")
 
     logging.info(f"\n  🛠️  OpenAI Client Config:")
     logging.info(f"     base_url='http://{local_ip}:{Config.PORT}/v1'")
     logging.info(f"     api_key='sk-any-string-you-like'")
     logging.info(f"\n{'=' * 60}\n")
-    # === 结束添加 ===
+    # === End of summary ===
 
     # Use fallback registry on startup - models will be updated by browser script
     MODEL_REGISTRY = get_fallback_registry()
-    logging.info(f"已加载 {len(MODEL_REGISTRY)} 个备用模型")
+    logging.info(f"Loaded {len(MODEL_REGISTRY)} fallback models")
 
-    # 启动清理任务
+    # Start cleanup task
     cleanup_task = asyncio.create_task(periodic_cleanup())
     background_tasks.add(cleanup_task)
 
-    logging.info("服务器启动完成")
+    logging.info("Server startup complete")
 
     try:
         yield
     finally:
         global SHUTTING_DOWN
         SHUTTING_DOWN = True
-        logging.info(f"生命周期: 服务器正在关闭。正在取消 {len(background_tasks)} 个后台任务...")
+        logging.info(f"Lifecycle: shutting down server. Cancelling {len(background_tasks)} background tasks...")
 
         # Cancel all background tasks
         cancelled_tasks = []
         for task in list(background_tasks):
             if not task.done():
-                logging.info(f"生命周期: 正在取消任务: {task}")
+                logging.info(f"Lifecycle: cancelling task: {task}")
                 task.cancel()
                 cancelled_tasks.append(task)
 
         # Wait for cancelled tasks to finish
         if cancelled_tasks:
-            logging.info(f"生命周期: 等待 {len(cancelled_tasks)} 个已取消的任务完成...")
+            logging.info(f"Lifecycle: waiting for {len(cancelled_tasks)} cancelled tasks to finish...")
             results = await asyncio.gather(*cancelled_tasks, return_exceptions=True)
             for i, result in enumerate(results):
                 if isinstance(result, Exception):
-                    logging.info(f"生命周期: 任务 {i} 完成，结果: {type(result).__name__}")
+                    logging.info(f"Lifecycle: task {i} finished with result: {type(result).__name__}")
                 else:
-                    logging.info(f"生命周期: 任务 {i} 正常完成")
+                    logging.info(f"Lifecycle: task {i} completed successfully")
 
-        logging.info("生命周期: 所有后台任务已取消。关闭完成。")
+        logging.info("Lifecycle: all background tasks cancelled. Shutdown complete.")
 
 
 app = FastAPI(lifespan=lifespan)
 
-# 添加CORS中间件
+# Add CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # 开发环境可以用*，生产环境建议改为具体域名
+    allow_origins=["*"],  # Use * for development; restrict origins in production
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -1024,11 +1024,11 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 async def websocket_endpoint(websocket: WebSocket):
     global browser_ws, request_manager
     await websocket.accept()
-    logging.info("✅ 浏览器WebSocket已连接")
+    logging.info("✅ Browser WebSocket connected")
     browser_ws = websocket
     websocket_status.set(1)
 
-    # 创建心跳实例并启动心跳任务
+    # Create a heartbeat manager and start it
     heartbeat = WebSocketHeartbeat()
     heartbeat_task = asyncio.create_task(heartbeat.start_heartbeat(websocket))
     background_tasks.add(heartbeat_task)
@@ -1036,20 +1036,20 @@ async def websocket_endpoint(websocket: WebSocket):
     # Handle reconnection - check for pending requests
     pending_requests = request_manager.get_pending_requests()
     if pending_requests:
-        logging.info(f"🔄 浏览器重连，有 {len(pending_requests)} 个待处理请求")
+        logging.info(f"🔄 Browser reconnected with {len(pending_requests)} pending requests")
 
         # Send reconnection acknowledgment with pending request IDs
         await websocket.send_text(json.dumps({
             "type": "reconnection_ack",
             "pending_request_ids": list(pending_requests.keys()),
-            "message": f"已重连。发现 {len(pending_requests)} 个待处理请求。"
+            "message": f"Reconnected. Found {len(pending_requests)} pending requests."
         }))
 
     try:
         while True:
             message_str = await websocket.receive_text()
             message = json.loads(message_str)
-            # 处理pong响应
+            # Handle pong responses
             if message.get("type") == "pong":
                 heartbeat.handle_pong()
                 continue
@@ -1058,7 +1058,7 @@ async def websocket_endpoint(websocket: WebSocket):
             # Handle reconnection handshake from browser
             if message.get("type") == "reconnection_handshake":
                 browser_pending_ids = message.get("pending_request_ids", [])
-                logging.info(f"🤝 收到重连握手，浏览器有 {len(browser_pending_ids)} 个待处理请求")
+                logging.info(f"🤝 Received reconnection handshake. Browser reports {len(browser_pending_ids)} pending requests")
 
                 # Restore request channels for matching requests
                 restored_count = 0
@@ -1069,13 +1069,13 @@ async def websocket_endpoint(websocket: WebSocket):
                         response_channels[request_id] = persistent_req.response_queue
                         request_manager.update_status(request_id, RequestStatus.PROCESSING)
                         restored_count += 1
-                        logging.info(f"🔄 已恢复请求通道: {request_id}")
+                        logging.info(f"🔄 Restored request channel: {request_id}")
 
                 # Send restoration acknowledgment
                 await websocket.send_text(json.dumps({
                     "type": "restoration_ack",
                     "restored_count": restored_count,
-                    "message": f"已恢复 {restored_count} 个请求通道"
+                    "message": f"Restored {restored_count} request channels"
                 }))
                 continue
 
@@ -1094,7 +1094,7 @@ async def websocket_endpoint(websocket: WebSocket):
             # Handle regular chat requests
             request_id = message.get("request_id")
             data = message.get("data")
-            logging.debug(f"⬅️ 浏览器 [ID: {request_id}]: 收到数据: {data}")
+            logging.debug(f"⬅️ Browser [ID: {request_id}]: received data: {data}")
 
             # Update request status to processing when we receive data
             if request_id:
@@ -1103,9 +1103,9 @@ async def websocket_endpoint(websocket: WebSocket):
             # Handle both old and new request tracking systems
             if request_id in response_channels:
                 queue = response_channels[request_id]
-                logging.debug(f"浏览器 [ID: {request_id}]: 放入队列前大小: {queue.qsize()}")
+                logging.debug(f"Browser [ID: {request_id}]: queue size before enqueue: {queue.qsize()}")
                 await queue.put(data)
-                logging.debug(f"浏览器 [ID: {request_id}]: 数据已放入队列。新大小: {queue.qsize()}")
+                logging.debug(f"Browser [ID: {request_id}]: data enqueued. New size: {queue.qsize()}")
 
                 # Check if this is the end of the request
                 if data == "[DONE]":
@@ -1115,7 +1115,7 @@ async def websocket_endpoint(websocket: WebSocket):
                 # Check if this is a persistent request
                 persistent_req = request_manager.get_request(request_id)
                 if persistent_req:
-                    logging.info(f"🔄 正在恢复持久请求的队列: {request_id}")
+                    logging.info(f"🔄 Restoring persistent request queue: {request_id}")
                     response_channels[request_id] = persistent_req.response_queue
                     await persistent_req.response_queue.put(data)
                     request_manager.update_status(request_id, RequestStatus.PROCESSING)
@@ -1123,10 +1123,10 @@ async def websocket_endpoint(websocket: WebSocket):
                     if data == "[DONE]":
                         request_manager.complete_request(request_id)
                 else:
-                    logging.warning(f"⚠️ 浏览器: 收到未知/已关闭的请求消息: {request_id}")
+                    logging.warning(f"⚠️ Browser: received unknown or closed request message: {request_id}")
 
     except WebSocketDisconnect:
-        logging.warning("❌ 浏览器客户端已断开连接")
+        logging.warning("❌ Browser client disconnected")
     finally:
         browser_ws = None
         websocket_status.set(0)
@@ -1151,12 +1151,12 @@ async def websocket_endpoint(websocket: WebSocket):
 # --- Monitor WebSocket ---
 @app.websocket("/ws/monitor")
 async def monitor_websocket(websocket: WebSocket):
-    """监控面板的WebSocket连接"""
+    """WebSocket connection for the monitor panel"""
     await websocket.accept()
     monitor_clients.add(websocket)
     
     try:
-        # 发送初始数据
+        # Send initial data
         await websocket.send_json({
             "type": "initial_data",
             "active_requests": dict(realtime_stats.active_requests),
@@ -1166,7 +1166,7 @@ async def monitor_websocket(websocket: WebSocket):
         })
         
         while True:
-            # 保持连接
+            # Keep the connection alive
             await websocket.receive_text()
             
     except WebSocketDisconnect:
@@ -1190,7 +1190,7 @@ async def chat_completions(request: Request):
         raise HTTPException(status_code=404, detail=f"Model '{model_name}' not found.")
     model_type = model_info.get("type", "chat")
 
-    # 添加请求开始日志
+    # Append the request-start log entry
     request_params = {
         "temperature": openai_req.get("temperature"),
         "top_p": openai_req.get("top_p"),
@@ -1200,7 +1200,7 @@ async def chat_completions(request: Request):
     messages = openai_req.get("messages", [])
     log_request_start(request_id, model_name, request_params, messages)
     
-    # 广播到监控客户端
+    # Broadcast to monitor clients
     await broadcast_to_monitors({
         "type": "request_start",
         "request_id": request_id,
@@ -1222,7 +1222,7 @@ async def chat_completions(request: Request):
             is_streaming=is_streaming
         )
     except HTTPException:
-        # 并发限制
+        # Enforce concurrency limit
         log_request_end(request_id, False, 0, 0, "Too many concurrent requests")
         raise
 
@@ -1317,17 +1317,17 @@ async def send_to_browser_task(request_id: str, openai_req: dict):
 
 # Simple token estimation function
 def estimateTokens(text: str) -> int:
-    """简单的token估算函数"""
+    """Approximate token counting helper"""
     if not text:
         return 0
-    # 粗略估算：平均每个token约4个字符
+    # Rough estimate: ~4 characters per token
     return len(str(text)) // 4
 
 
 # --- Stream Consumer ---
 async def stream_generator(request_id: str, model: str, is_streaming: bool, model_type: str):
     global request_manager, browser_ws
-    start_time = time.time()  # 添加开始时间记录
+    start_time = time.time()  # Record the start time
 
     # Get queue from either response_channels or persistent request
     queue = response_channels.get(request_id)
@@ -1487,7 +1487,7 @@ async def stream_generator(request_id: str, model: str, is_streaming: bool, mode
                             chunk_data = f"data: {json.dumps(chunk)}\n\n"
                             yield chunk_data
                             
-                            # 累积内容用于请求详情
+                            # Accumulate content for the request detail view
                             accumulated_content += streaming_buffer
                             
                             # Clear buffer and update time after sending
@@ -1602,12 +1602,12 @@ async def stream_generator(request_id: str, model: str, is_streaming: bool, mode
             }
             yield json.dumps(complete_response)
 
-        # 记录请求成功
+        # Mark the request as successful
         input_tokens = estimateTokens(str(persistent_req.openai_request if persistent_req else {}))
         output_tokens = estimateTokens(accumulated_content)
         log_request_end(request_id, True, input_tokens, output_tokens, response_content=accumulated_content)
         
-        # 广播到监控客户端
+        # Broadcast to monitor clients
         await broadcast_to_monitors({
             "type": "request_end",
             "request_id": request_id,
@@ -1638,11 +1638,11 @@ async def stream_generator(request_id: str, model: str, is_streaming: bool, mode
     except Exception as e:
         logging.error(f"GENERATOR [ID: {request_id}]: Error: {e}", exc_info=True)
         
-        # 记录错误
+        # Record the error
         log_error(request_id, type(e).__name__, str(e), traceback.format_exc())
         log_request_end(request_id, False, 0, 0, str(e))
         
-        # 广播错误到监控客户端
+        # Broadcast the error to monitor clients
         await broadcast_to_monitors({
             "type": "request_error",
             "request_id": request_id,
@@ -1821,14 +1821,14 @@ async def metrics():
     """Prometheus metrics endpoint"""
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
-# --- 监控相关API端点 ---
+# --- Monitoring API endpoints ---
 @app.get("/api/stats/summary")
 async def get_stats_summary():
-    """获取统计摘要"""
-    # 从日志文件计算统计
-    recent_logs = log_manager.read_request_logs(limit=10000)  # 读取最近的日志
+    """Get statistical summary"""
+    # Derive metrics from log files
+    recent_logs = log_manager.read_request_logs(limit=10000)  # Read the most recent logs
     
-    # 计算24小时内的统计
+    # Compute 24-hour statistics
     current_time = time.time()
     day_ago = current_time - 86400
     
@@ -1844,11 +1844,11 @@ async def get_stats_summary():
     durations = [log.get('duration', 0) for log in recent_24h_logs if log.get('duration', 0) > 0]
     avg_duration = sum(durations) / len(durations) if durations else 0
     
-    # 获取性能统计
+    # Pull performance metrics
     perf_stats = performance_monitor.get_stats()
     model_perf = performance_monitor.get_model_stats()
     
-    # 构建模型统计
+    # Build per-model statistics
     model_stats = []
     for model_name, usage in realtime_stats.model_usage.items():
         perf = model_perf.get(model_name, {})
@@ -1857,7 +1857,7 @@ async def get_stats_summary():
             "total_requests": usage['requests'],
             "successful_requests": usage['requests'] - usage['errors'],
             "failed_requests": usage['errors'],
-            "total_input_tokens": usage.get('tokens', 0) // 2,  # 粗略估算
+            "total_input_tokens": usage.get('tokens', 0) // 2,  # Approximation
             "total_output_tokens": usage.get('tokens', 0) // 2,
             "avg_duration": perf.get('avg_response_time', 0),
             "qps": perf.get('qps', 0),
@@ -1884,19 +1884,19 @@ async def get_stats_summary():
 
 @app.get("/api/logs/requests")
 async def get_request_logs(limit: int = 100, offset: int = 0, model: str = None):
-    """获取请求日志"""
+    """Get request logs"""
     logs = log_manager.read_request_logs(limit, offset, model)
     return logs
 
 @app.get("/api/logs/errors")
 async def get_error_logs(limit: int = 50):
-    """获取错误日志"""
+    """Get error logs"""
     logs = log_manager.read_error_logs(limit)
     return logs
 
 @app.get("/api/logs/download")
 async def download_logs(log_type: str = "requests"):
-    """下载日志文件"""
+    """Download a log file"""
     if log_type == "requests":
         file_path = log_manager.request_log_path
         filename = "requests.jsonl"
@@ -1917,7 +1917,7 @@ async def download_logs(log_type: str = "requests"):
 
 @app.get("/api/request/{request_id}")
 async def get_request_details(request_id: str):
-    """获取请求详情"""
+    """Get request detail"""
     details = request_details_storage.get(request_id)
     if not details:
         raise HTTPException(status_code=404, detail="Request details not found")
@@ -1955,49 +1955,49 @@ async def health_check():
 
 
 
-# --- 配置管理API ---
+# --- Configuration management API ---
 @app.get("/api/config")
 async def get_config():
-    """获取当前配置"""
+    """Get the current configuration"""
     return config_manager.dynamic_config
 
 
 @app.post("/api/config")
 async def update_config(request: Request):
-    """更新配置"""
+    """Update configuration"""
     try:
         config_data = await request.json()
 
-        # 更新配置
+        # Update the configuration data
         config_manager._deep_merge(config_manager.dynamic_config, config_data)
         config_manager.save_config()
 
-        # 应用某些配置的即时更改
+        # Apply immediate updates for certain settings
         if 'request' in config_data:
             if 'timeout_seconds' in config_data['request']:
                 Config.REQUEST_TIMEOUT_SECONDS = config_data['request']['timeout_seconds']
             if 'max_concurrent_requests' in config_data['request']:
                 Config.MAX_CONCURRENT_REQUESTS = config_data['request']['max_concurrent_requests']
 
-        return {"status": "success", "message": "配置已更新"}
+        return {"status": "success", "message": "Configuration updated"}
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
 
 @app.post("/api/config/quick-links")
 async def update_quick_links(request: Request):
-    """更新快速链接"""
+    """Update quick links"""
     try:
         links = await request.json()
         config_manager.set('quick_links', links)
-        return {"status": "success", "message": "快速链接已更新"}
+        return {"status": "success", "message": "Quick links updated"}
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
 
 @app.get("/api/system/info")
 async def get_system_info():
-    """获取系统信息"""
+    """Get system information"""
     display_ip = config_manager.get_display_ip()
     port = config_manager.get('network.port', Config.PORT)
 
@@ -2016,7 +2016,7 @@ async def get_system_info():
 
 
 def get_all_local_ips():
-    """获取所有本地IP地址"""
+    """List all local IP addresses"""
     import socket
     ips = []
     try:
@@ -2032,12 +2032,12 @@ def get_all_local_ips():
 
 @app.get("/api/health/detailed")
 async def get_detailed_health():
-    """获取简化的健康状态"""
-    # 计算基本指标
+    """Get a simplified health status"""
+    # Calculate basic indicators
     active_count = len(realtime_stats.active_requests)
     uptime_seconds = time.time() - startup_time
     
-    # 简单的性能统计
+    # Simple performance statistics
     perf_stats = performance_monitor.get_stats() if 'performance_monitor' in globals() else {}
     
     return {
@@ -2063,36 +2063,36 @@ async def get_detailed_health():
     }
 
 
-# --- 监控面板HTML (优化版) ---
+# --- Monitoring panel HTML (optimized) ---
 @app.get("/monitor", response_class=HTMLResponse)
 async def monitor_dashboard():
-    """返回监控面板HTML页面"""
-    # 读取外部HTML文件
+    """Return the monitoring dashboard HTML"""
+    # Read the external HTML file
     html_file_path = Path(__file__).parent / "index.html"
     
-    # 检查文件是否存在
+    # Ensure the file exists
     if not html_file_path.exists():
         return HTMLResponse(
-            content="<h1>监控面板文件未找到</h1><p>请确保 index.html 文件在正确的位置。</p>",
+            content="<h1>Monitoring panel file not found</h1><p>Please make sure index.html is in the correct location.</p>",
             status_code=404
         )
     
-    # 读取并返回HTML内容
+    # Read and return the HTML
     with open(html_file_path, 'r', encoding='utf-8') as f:
         html_content = f.read()
     
     return HTMLResponse(content=html_content)
 
 print("\n" + "="*60)
-print("🚀 LMArena 反向代理服务器")
+print("🚀 LMArena Reverse Proxy Server")
 print("="*60)
-print(f"📍 本地访问: http://localhost:{Config.PORT}")
-print(f"📍 局域网访问: http://{get_local_ip()}:{Config.PORT}")
-print(f"📊 监控面板: http://{get_local_ip()}:{Config.PORT}/monitor")
+print(f"📍 Local access: http://localhost:{Config.PORT}")
+print(f"📍 LAN access: http://{get_local_ip()}:{Config.PORT}")
+print(f"📊 Monitoring dashboard: http://{get_local_ip()}:{Config.PORT}/monitor")
 print("="*60)
-print("💡 提示: 请确保浏览器扩展已安装并启用")
-print("💡 如果使用代理软件，局域网IP可能不准确")
-print("💡 如果局域网IP不准确可以在此文件中修改，将MANUAL_IP = None  修改为MANUAL_IP = 你指定的IP地址如：192.168.0.1")
+print("💡 Tip: please ensure the browser extension is installed and enabled")
+print("💡 If you use proxy software, the LAN IP may be inaccurate")
+print("💡 If the LAN IP is incorrect, set MANUAL_IP to the desired address (e.g., 192.168.0.1) in this file")
 print("="*60 + "\n")
 if __name__ == "__main__":
     uvicorn.run(app, host=Config.HOST, port=Config.PORT)
