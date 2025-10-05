@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LMArena 监控面板</title>
+    <title>LMArena Monitoring Dashboard</title>
     <style>
         * {
             margin: 0;
@@ -380,7 +380,7 @@
             background: #e5e7eb;
         }
         
-        /* 模态框样式 */
+        /* Modal styles */
         .modal {
             display: none;
             position: fixed;
@@ -501,7 +501,7 @@
         .metrics-link:hover {
             background: #e5e7eb;
         }
-        /* 告警样式 */
+        /* Alert styles */
         .alert-section {
             position: relative;
         }
@@ -557,7 +557,7 @@
             margin-left: 8px;
             font-weight: 600;
         }
-        /* API文档样式 */
+        /* API documentation styles */
         .api-category {
             background: #f9fafb;
             padding: 20px;
@@ -589,7 +589,7 @@
             color: #6b7280;
             line-height: 1.5;
         }
-        /* 设置面板样式 */
+        /* Settings panel styles */
         .settings-group {
             background: #f9fafb;
             padding: 20px;
@@ -627,87 +627,87 @@
 </head>
 <body>
     <header class="header">
-        <h1>LMArena 监控面板</h1>
+        <h1>LMArena Monitoring Dashboard</h1>
         <div class="header-info">
             <a href="/metrics" class="metrics-link" target="_blank">Prometheus Metrics</a>
-            <div class="info-text" id="server-info">正在连接...</div>
+            <div class="info-text" id="server-info">Connecting...</div>
             <div class="status-indicator">
                 <span class="status-dot" id="ws-status"></span>
-                <span id="ws-status-text">未连接</span>
+                <span id="ws-status-text">Disconnected</span>
             </div>
         </div>
     </header>
     
     <div class="container">
-    <!-- 在 <div class="container"> 内部，统计卡片之前添加 -->
+    <!-- Utility sections inserted before the stats grid -->
 
-        <!-- API 端点说明 -->
-        <!-- 系统设置 -->
+        <!-- API endpoints overview -->
+        <!-- System settings -->
 <div class="section" id="settings-section">
     <div class="section-header">
-        <h2 class="section-title">⚙️ 系统设置</h2>
-        <button class="refresh-btn" onclick="toggleSettings()">显示/隐藏</button>
+        <h2 class="section-title">⚙️ System Settings</h2>
+        <button class="refresh-btn" onclick="toggleSettings()">Show/Hide</button>
     </div>
     <div id="settings-content" style="padding: 20px; display: none;">
-        <!-- 网络设置 -->
+        <!-- Network settings -->
         <div class="settings-group">
-            <h3 style="margin-bottom: 16px; color: #4f46e5;">🌐 网络设置</h3>
+            <h3 style="margin-bottom: 16px; color: #4f46e5;">🌐 Network</h3>
             <div class="setting-item">
-                <label>IP地址设置:</label>
+                <label>IP address mode:</label>
                 <div style="margin-top: 8px;">
                     <label style="margin-right: 20px;">
                         <input type="radio" name="ip-mode" id="auto-ip" checked onchange="toggleIpMode()">
-                        自动检测
+                        Auto-detect
                     </label>
                     <label>
                         <input type="radio" name="ip-mode" id="manual-ip" onchange="toggleIpMode()">
-                        手动设置
+                        Manual
                     </label>
                 </div>
                 <div id="manual-ip-input" style="display: none; margin-top: 8px;">
-                    <input type="text" id="manual-ip-value" placeholder="例如: 192.168.0.15" 
+                    <input type="text" id="manual-ip-value" placeholder="e.g. 192.168.0.15" 
                            style="padding: 6px 12px; border: 1px solid #e5e7eb; border-radius: 4px;">
-                    <button class="save-btn" onclick="saveNetworkSettings()">保存</button>
+                    <button class="save-btn" onclick="saveNetworkSettings()">Save</button>
                 </div>
                 <div id="detected-ips" style="margin-top: 8px; font-size: 12px; color: #6b7280;"></div>
             </div>
         </div>
 
-        <!-- 请求设置 -->
+        <!-- Request settings -->
         <div class="settings-group" style="margin-top: 24px;">
-            <h3 style="margin-bottom: 16px; color: #10b981;">📡 请求设置</h3>
+            <h3 style="margin-bottom: 16px; color: #10b981;">📡 Request Settings</h3>
             <div class="setting-item">
-                <label>请求超时时间 (秒):</label>
+                <label>Request timeout (seconds):</label>
                 <input type="number" id="timeout-seconds" min="30" max="600" 
                        style="width: 100px; padding: 6px 12px; border: 1px solid #e5e7eb; border-radius: 4px;">
             </div>
             <div class="setting-item" style="margin-top: 12px;">
-                <label>最大并发请求数:</label>
+                <label>Max concurrent requests:</label>
                 <input type="number" id="max-concurrent" min="1" max="100" 
                        style="width: 100px; padding: 6px 12px; border: 1px solid #e5e7eb; border-radius: 4px;">
             </div>
-            <button class="save-btn" style="margin-top: 12px;" onclick="saveRequestSettings()">保存请求设置</button>
+            <button class="save-btn" style="margin-top: 12px;" onclick="saveRequestSettings()">Save request settings</button>
         </div>
 
-        <!-- 监控告警设置 -->
+        <!-- Monitoring alert settings -->
         <div class="settings-group" style="margin-top: 24px;">
-            <h3 style="margin-bottom: 16px; color: #f59e0b;">🚨 告警阈值</h3>
+            <h3 style="margin-bottom: 16px; color: #f59e0b;">🚨 Alert thresholds</h3>
             <div class="setting-item">
-                <label>错误率告警阈值 (%):</label>
+                <label>Error rate threshold (%):</label>
                 <input type="number" id="error-threshold" min="1" max="100" step="1"
                        style="width: 100px; padding: 6px 12px; border: 1px solid #e5e7eb; border-radius: 4px;">
             </div>
             <div class="setting-item" style="margin-top: 12px;">
-                <label>响应时间告警阈值 (秒):</label>
+                <label>Response time threshold (seconds):</label>
                 <input type="number" id="response-threshold" min="1" max="300" 
                        style="width: 100px; padding: 6px 12px; border: 1px solid #e5e7eb; border-radius: 4px;">
             </div>
-            <button class="save-btn" style="margin-top: 12px;" onclick="saveMonitoringSettings()">保存告警设置</button>
+            <button class="save-btn" style="margin-top: 12px;" onclick="saveMonitoringSettings()">Save alert settings</button>
         </div>
 
-        <!-- 当前访问地址 -->
+        <!-- Current access URLs -->
         <div class="settings-group" style="margin-top: 24px; background: #f9fafb; padding: 16px; border-radius: 8px;">
-            <h3 style="margin-bottom: 16px;">📍 当前访问地址</h3>
+            <h3 style="margin-bottom: 16px;">📍 Current Access URLs</h3>
             <div id="current-urls" style="font-family: monospace; font-size: 14px; line-height: 1.8;"></div>
         </div>
     </div>
@@ -715,8 +715,8 @@
 
         <div class="section" id="api-docs-section">
             <div class="section-header">
-                <h2 class="section-title">API 端点说明</h2>
-                <button class="refresh-btn" onclick="toggleApiDocs()">显示/隐藏</button>
+                <h2 class="section-title">API Endpoints</h2>
+                <button class="refresh-btn" onclick="toggleApiDocs()">Show/Hide</button>
             </div>
             <div id="api-docs-content" style="padding: 20px; display: none;">
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 20px;">
@@ -725,87 +725,87 @@
                         <h3 style="color: #4f46e5; margin-bottom: 12px;">🤖 AI API</h3>
                         <div class="api-item">
                             <div class="api-endpoint">POST /v1/chat/completions</div>
-                            <div class="api-description">OpenAI兼容的聊天API，支持流式输出</div>
+                            <div class="api-description">OpenAI-compatible chat API with streaming support</div>
                         </div>
                         <div class="api-item">
                             <div class="api-endpoint">GET /v1/models</div>
-                            <div class="api-description">获取所有可用的AI模型列表</div>
+                            <div class="api-description">Retrieve all available AI models</div>
                         </div>
                         <div class="api-item">
                             <div class="api-endpoint">POST /v1/refresh-models</div>
-                            <div class="api-description">手动刷新模型列表</div>
+                            <div class="api-description">Manually refresh the model list</div>
                         </div>
                     </div>
                     
-                    <!-- 监控与健康 -->
+                    <!-- Monitoring & health -->
                     <div class="api-category">
-                        <h3 style="color: #10b981; margin-bottom: 12px;">📊 监控与健康</h3>
+                        <h3 style="color: #10b981; margin-bottom: 12px;">📊 Monitoring & Health</h3>
                         <div class="api-item">
                             <div class="api-endpoint">GET /monitor</div>
-                            <div class="api-description">实时监控面板（当前页面）</div>
+                            <div class="api-description">Real-time monitoring dashboard (this page)</div>
                         </div>
                         <div class="api-item">
                             <div class="api-endpoint">GET /metrics</div>
-                            <div class="api-description">Prometheus格式的性能指标</div>
+                            <div class="api-description">Prometheus-formatted metrics</div>
                         </div>
                         <div class="api-item">
                             <div class="api-endpoint">GET /health</div>
-                            <div class="api-description">基础健康检查</div>
+                            <div class="api-description">Basic health check</div>
                         </div>
                         <div class="api-item">
                             <div class="api-endpoint">GET /api/health/detailed</div>
-                            <div class="api-description">详细健康状态，包含0-100分的健康评分</div>
+                            <div class="api-description">Detailed health status with 0-100 scoring</div>
                         </div>
                     </div>
                     
-                    <!-- 统计与日志 -->
+                    <!-- Statistics & logs -->
                     <div class="api-category">
-                        <h3 style="color: #f59e0b; margin-bottom: 12px;">📈 统计与日志</h3>
+                        <h3 style="color: #f59e0b; margin-bottom: 12px;">📈 Stats & Logs</h3>
                         <div class="api-item">
                             <div class="api-endpoint">GET /api/stats/summary</div>
-                            <div class="api-description">24小时内的统计摘要</div>
+                            <div class="api-description">24-hour statistics summary</div>
                         </div>
                         <div class="api-item">
                             <div class="api-endpoint">GET /api/logs/requests?limit=100</div>
-                            <div class="api-description">获取请求日志（支持分页）</div>
+                            <div class="api-description">Fetch request logs (with pagination)</div>
                         </div>
                         <div class="api-item">
                             <div class="api-endpoint">GET /api/logs/errors?limit=50</div>
-                            <div class="api-description">获取错误日志</div>
+                            <div class="api-description">Fetch error logs</div>
                         </div>
                         <div class="api-item">
                             <div class="api-endpoint">GET /api/logs/download?log_type=requests</div>
-                            <div class="api-description">下载日志文件（requests/errors）</div>
+                            <div class="api-description">Download log files (requests/errors)</div>
                         </div>
                     </div>
                     
-                    <!-- 其他功能 -->
+                    <!-- Additional features -->
                     <div class="api-category">
-                        <h3 style="color: #dc2626; margin-bottom: 12px;">🔍 其他功能</h3>
+                        <h3 style="color: #dc2626; margin-bottom: 12px;">🔍 Additional Features</h3>
                         <div class="api-item">
                             <div class="api-endpoint">GET /api/request/{request_id}</div>
-                            <div class="api-description">获取特定请求的详细信息</div>
+                            <div class="api-description">Retrieve detailed information for a specific request</div>
                         </div>
                         <div class="api-item">
                             <div class="api-endpoint">GET /api/alerts?limit=50</div>
-                            <div class="api-description">获取系统告警历史</div>
+                            <div class="api-description">Fetch system alert history</div>
                         </div>
                         <div class="api-item">
                             <div class="api-endpoint">WS /ws</div>
-                            <div class="api-description">浏览器WebSocket连接端点</div>
+                            <div class="api-description">Browser WebSocket endpoint</div>
                         </div>
                         <div class="api-item">
                             <div class="api-endpoint">WS /ws/monitor</div>
-                            <div class="api-description">监控面板WebSocket连接</div>
+                            <div class="api-description">Monitoring dashboard WebSocket endpoint</div>
                         </div>
                     </div>
                 </div>
                 
-                <!-- 使用示例 -->
+                <!-- Usage examples -->
                 <div style="margin-top: 30px; padding: 20px; background: #f9fafb; border-radius: 8px;">
-                    <h3 style="margin-bottom: 12px;">💡 快速使用示例</h3>
+                    <h3 style="margin-bottom: 12px;">💡 Quick Usage Examples</h3>
                     <div style="font-family: monospace; background: #1f2937; color: #10b981; padding: 16px; border-radius: 6px; overflow-x: auto;">
-                        <div># Python 示例</div>
+                        <div># Python example</div>
                         <div>from openai import OpenAI</div>
                         <div></div>
                         <div>client = OpenAI(</div>
@@ -823,112 +823,112 @@
             </div>
         </div>
 
-        <!-- 统计卡片 -->
+        <!-- Statistic cards -->
         <div class="stats-grid">
             <div class="stat-card">
-                <h3>活跃请求</h3>
+                <h3>Active Requests</h3>
                 <div class="stat-value" id="active-requests">0</div>
-                <div class="stat-subtitle" id="browser-status">浏览器未连接</div>
+                <div class="stat-subtitle" id="browser-status">Browser disconnected</div>
             </div>
             <div class="stat-card">
-                <h3>总请求数（24h）</h3>
+                <h3>Total Requests (24h)</h3>
                 <div class="stat-value" id="total-requests">0</div>
-                <div class="stat-subtitle" id="success-rate-text">成功率: 0%</div>
+                <div class="stat-subtitle" id="success-rate-text">Success rate: 0%</div>
             </div>
             <div class="stat-card">
-                <h3>平均响应时间</h3>
+                <h3>Average Response Time</h3>
                 <div class="stat-value" id="avg-duration">0s</div>
                 <div class="stat-subtitle">P95: <span id="p95-duration">0s</span></div>
             </div>
             <div class="stat-card">
                 <h3>QPS</h3>
                 <div class="stat-value" id="qps">0</div>
-                <div class="stat-subtitle">每秒请求数</div>
+                <div class="stat-subtitle">Requests per second</div>
             </div>
             <div class="stat-card">
-                <h3>总Token数（24h）</h3>
+                <h3>Total Tokens (24h)</h3>
                 <div class="stat-value" id="total-tokens">0</div>
-                <div class="stat-subtitle">输入+输出</div>
+                <div class="stat-subtitle">Input + output</div>
             </div>
             <div class="stat-card">
-                <h3>监控客户端</h3>
+                <h3>Monitor Clients</h3>
                 <div class="stat-value" id="monitor-clients">0</div>
-                <div class="stat-subtitle">在线监控数</div>
+                <div class="stat-subtitle">Active dashboards</div>
             </div>
         </div>
         
-        <!-- 性能指标 -->
+        <!-- Performance metrics -->
         <div class="section">
             <div class="section-header">
-                <h2 class="section-title">性能指标</h2>
+                <h2 class="section-title">Performance Metrics</h2>
             </div>
             <div class="performance-grid" id="performance-metrics">
                 <div class="perf-item">
                     <div class="perf-value" id="p50-time">0ms</div>
-                    <div class="perf-label">P50 响应时间</div>
+                    <div class="perf-label">P50 response time</div>
                 </div>
                 <div class="perf-item">
                     <div class="perf-value" id="p95-time">0ms</div>
-                    <div class="perf-label">P95 响应时间</div>
+                    <div class="perf-label">P95 response time</div>
                 </div>
                 <div class="perf-item">
                     <div class="perf-value" id="p99-time">0ms</div>
-                    <div class="perf-label">P99 响应时间</div>
+                    <div class="perf-label">P99 response time</div>
                 </div>
                 <div class="perf-item">
                     <div class="perf-value" id="uptime">0h</div>
-                    <div class="perf-label">运行时间</div>
+                    <div class="perf-label">Uptime</div>
                 </div>
             </div>
         </div>
-                <!-- 系统告警 -->
+                <!-- System alerts -->
         <div class="section alert-section">
             <div class="section-header">
                 <h2 class="section-title">
-                    系统告警
+                    System Alerts
                     <span id="alert-count" class="badge" style="display: none;">0</span>
                 </h2>
-                <button class="refresh-btn" onclick="loadAlerts()">刷新告警</button>
+                <button class="refresh-btn" onclick="loadAlerts()">Refresh alerts</button>
             </div>
             <div id="alerts-container" style="padding: 20px; max-height: 300px; overflow-y: auto;">
-                <div class="empty-state">暂无告警</div>
+                <div class="empty-state">No alerts yet</div>
             </div>
         </div>
-        <!-- 活跃请求 -->
+        <!-- Active requests -->
         <div class="section">
             <div class="section-header">
-                <h2 class="section-title">活跃请求</h2>
-                <button class="refresh-btn" onclick="refreshData()">刷新</button>
+                <h2 class="section-title">Active Requests</h2>
+                <button class="refresh-btn" onclick="refreshData()">Refresh</button>
             </div>
             <div id="active-requests-list">
-                <div class="empty-state">暂无活跃请求</div>
+                <div class="empty-state">No active requests</div>
             </div>
         </div>
         
-        <!-- 模型使用统计 -->
+        <!-- Model usage -->
         <div class="section">
             <div class="section-header">
-                <h2 class="section-title">模型使用统计</h2>
+                <h2 class="section-title">Model Usage</h2>
             </div>
             <div style="padding: 20px;">
                 <div id="model-stats-list">
-                    <div class="empty-state">加载中...</div>
+                    <div class="empty-state">Loading...</div>
                 </div>
             </div>
         </div>
         
-        <!-- 请求日志 -->
+        <!-- Request logs -->
         <div class="section">
             <div class="section-header">
-                <h2 class="section-title">日志</h2>
+                <h2 class="section-title">Logs</h2>
                 <div>
-                    <a href="/api/logs/download?log_type=requests" class="download-btn">下载请求日志</a>
-                    <a href="/api/logs/download?log_type=errors" class="download-btn" style="margin-left: 8px;">下载错误日志</a>
+                    <a href="/api/logs/download?log_type=requests" class="download-btn">Download request log</a>
+                    <a href="/api/logs/download?log_type=errors" class="download-btn" style="margin-left: 8px;">Download error log</a>
                 </div>
             </div>
             <div class="tabs">
-                <div class="tab active" onclick="switchTab('requests')">请求日志</div>
-                <div class="tab" onclick="switchTab('errors')">错误日志</div>
+                <div class="tab active" onclick="switchTab('requests')">Request Logs</div>
+                <div class="tab" onclick="switchTab('errors')">Error Logs</div>
             </div>
             
             <div id="requests-tab" class="tab-content">
@@ -936,17 +936,17 @@
                     <table>
                         <thead>
                             <tr>
-                                <th>时间</th>
-                                <th>请求ID</th>
-                                <th>模型</th>
-                                <th>状态</th>
-                                <th>输入/输出 Tokens</th>
-                                <th>耗时</th>
-                                <th>操作</th>
+                                <th>Time</th>
+                                <th>Request ID</th>
+                                <th>Model</th>
+                                <th>Status</th>
+                                <th>Input/Output Tokens</th>
+                                <th>Duration</th>
+                                <th>Actions</th>
                             </tr>
                         </thead>
                         <tbody id="request-logs">
-                            <tr><td colspan="7" style="text-align: center;">加载中...</td></tr>
+                            <tr><td colspan="7" style="text-align: center;">Loading...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -954,21 +954,21 @@
             
             <div id="errors-tab" class="tab-content" style="display: none;">
                 <div style="padding: 20px;" id="error-logs">
-                    <div class="empty-state">暂无错误日志</div>
+                    <div class="empty-state">No error logs</div>
                 </div>
             </div>
         </div>
     </div>
     
-    <!-- 请求详情模态框 -->
+    <!-- Request details modal -->
     <div id="detailModal" class="modal">
         <div class="modal-content">
             <div class="modal-header">
-                <h2 class="modal-title">请求详情</h2>
+                <h2 class="modal-title">Request Details</h2>
                 <span class="close" onclick="closeModal()">&times;</span>
             </div>
             <div id="modalBody">
-                <div class="empty-state">加载中...</div>
+                <div class="empty-state">Loading...</div>
             </div>
         </div>
     </div>
@@ -978,7 +978,7 @@
         let currentTab = 'requests';
         let stats = {};
         
-        // 切换API文档显示
+        // Toggle API docs visibility
         function toggleApiDocs() {
             const content = document.getElementById('api-docs-content');
             if (content.style.display === 'none') {
@@ -988,13 +988,13 @@
             }
         }
 
-        // 连接WebSocket
+        // Connect monitor WebSocket
         function connectWebSocket() {
             const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
             ws = new WebSocket(`${protocol}//${window.location.host}/ws/monitor`);
             
             ws.onopen = () => {
-                console.log('监控WebSocket已连接');
+                console.log('Monitor WebSocket connected');
                 updateConnectionStatus(true);
             };
             
@@ -1004,18 +1004,18 @@
             };
             
             ws.onclose = () => {
-                console.log('监控WebSocket已断开');
+                console.log('Monitor WebSocket disconnected');
                 updateConnectionStatus(false);
-                // 5秒后重连
+                // Retry after 5 seconds
                 setTimeout(connectWebSocket, 5000);
             };
             
             ws.onerror = (error) => {
-                console.error('WebSocket错误:', error);
+                console.error('WebSocket error:', error);
             };
         }
         
-        // 处理WebSocket消息
+        // Handle WebSocket messages
         function handleWebSocketMessage(data) {
             switch(data.type) {
                 case 'initial_data':
@@ -1037,33 +1037,33 @@
             }
         }
         
-        // 更新连接状态
+        // Update connection status
         function updateConnectionStatus(connected) {
             const dot = document.getElementById('ws-status');
             const text = document.getElementById('ws-status-text');
             
             if (connected) {
                 dot.classList.add('connected');
-                text.textContent = '已连接';
+                text.textContent = 'Connected';
             } else {
                 dot.classList.remove('connected');
-                text.textContent = '未连接';
+                text.textContent = 'Disconnected';
             }
         }
         
-        // 更新所有数据
+        // Refresh all sections
         function updateAllData(data) {
-            // 更新活跃请求
+            // Update active requests
             updateActiveRequests(data.active_requests);
             
-            // 更新统计
+            // Update stats
             refreshStats();
             
-            // 更新日志
+            // Update logs
             refreshLogs();
         }
         
-        // 格式化时间
+        // Format timestamp
         function formatDuration(seconds) {
             if (seconds < 1) return (seconds * 1000).toFixed(0) + 'ms';
             if (seconds < 60) return seconds.toFixed(1) + 's';
@@ -1071,14 +1071,14 @@
             return Math.floor(seconds / 3600) + 'h';
         }
         
-        // 格式化大数字
+        // Format large numbers
         function formatNumber(num) {
             if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
             if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
             return num.toString();
         }
         
-        // 更新活跃请求列表
+        // Update active request list
         function updateActiveRequests(requests) {
             const container = document.getElementById('active-requests-list');
             const count = Object.keys(requests).length;
@@ -1086,7 +1086,7 @@
             document.getElementById('active-requests').textContent = count;
             
             if (count === 0) {
-                container.innerHTML = '<div class="empty-state">暂无活跃请求</div>';
+                container.innerHTML = '<div class="empty-state">No active requests</div>';
                 return;
             }
             
@@ -1099,39 +1099,39 @@
                             <div class="request-model">${req.model}</div>
                         </div>
                         <div class="request-duration">${duration}s</div>
-                        <span class="status-badge active">处理中</span>
+                        <span class="status-badge active">Processing</span>
                     </div>
                 `;
             }).join('');
         }
         
-        // 添加活跃请求
+        // Add an active request
         function addActiveRequest(data) {
             const count = parseInt(document.getElementById('active-requests').textContent) + 1;
             document.getElementById('active-requests').textContent = count;
             refreshActiveRequests();
         }
         
-        // 移除活跃请求
+        // Remove an active request
         function removeActiveRequest(requestId) {
             const count = Math.max(0, parseInt(document.getElementById('active-requests').textContent) - 1);
             document.getElementById('active-requests').textContent = count;
             refreshActiveRequests();
         }
         
-        // 刷新统计数据
+        // Refresh statistics data
         async function refreshStats() {
             try {
                 const response = await fetch('/api/stats/summary');
                 const data = await response.json();
                 
-                // 更新基础统计
+                // Update base statistics
                 document.getElementById('total-requests').textContent = formatNumber(data.summary.total_requests || 0);
-                document.getElementById('success-rate-text').textContent = `成功率: ${data.summary.success_rate?.toFixed(1) || 0}%`;
+                document.getElementById('success-rate-text').textContent = `Success rate: ${data.summary.success_rate?.toFixed(1) || 0}%`;
                 document.getElementById('avg-duration').textContent = formatDuration(data.summary.avg_duration || 0);
                 document.getElementById('total-tokens').textContent = formatNumber((data.summary.total_input_tokens || 0) + (data.summary.total_output_tokens || 0));
                 
-                // 更新性能指标
+                // Update performance metrics
                 if (data.performance) {
                     document.getElementById('qps').textContent = data.performance.qps?.toFixed(2) || '0';
                     document.getElementById('p50-time').textContent = formatDuration(data.performance.p50_response_time || 0);
@@ -1140,29 +1140,29 @@
                     document.getElementById('p99-time').textContent = formatDuration(data.performance.p99_response_time || 0);
                 }
                 
-                // 更新服务器信息
-                document.getElementById('browser-status').textContent = data.browser_connected ? '浏览器已连接' : '浏览器未连接';
+                // Update server info
+                document.getElementById('browser-status').textContent = data.browser_connected ? 'Browser connected' : 'Browser disconnected';
                 document.getElementById('monitor-clients').textContent = data.monitor_clients || 0;
                 
                 if (data.uptime) {
                     document.getElementById('uptime').textContent = formatDuration(data.uptime);
-                    document.getElementById('server-info').textContent = `服务器运行时间: ${formatDuration(data.uptime)} | 已加载 ${data.models_loaded || 0} 个模型`;
+                    document.getElementById('server-info').textContent = `Server uptime: ${formatDuration(data.uptime)} | ${data.models_loaded || 0} models loaded`;
                 }
                 
-                // 更新模型统计
+                // Update model statistics
                 updateModelStats(data.model_stats);
                 
             } catch (error) {
-                console.error('获取统计数据失败:', error);
+                console.error('Failed to load stats:', error);
             }
         }
         
-        // 更新模型统计
+        // Update model usage
         function updateModelStats(modelStats) {
             const container = document.getElementById('model-stats-list');
             
             if (!modelStats || modelStats.length === 0) {
-                container.innerHTML = '<div class="empty-state">暂无模型使用数据</div>';
+                container.innerHTML = '<div class="empty-state">No model usage data</div>';
                 return;
             }
             
@@ -1178,15 +1178,15 @@
                         <div class="model-name">${stat.model}</div>
                         <div class="model-stats">
                             <div>
-                                <span class="model-stat-label">总请求:</span>
+                                <span class="model-stat-label">Total requests:</span>
                                 <span class="model-stat-value">${formatNumber(stat.total_requests)}</span>
                             </div>
                             <div>
-                                <span class="model-stat-label">成功率:</span>
+                                <span class="model-stat-label">Success rate:</span>
                                 <span class="model-stat-value">${successRate}%</span>
                             </div>
                             <div>
-                                <span class="model-stat-label">平均耗时:</span>
+                                <span class="model-stat-label">Avg duration:</span>
                                 <span class="model-stat-value">${formatDuration(stat.avg_duration)}</span>
                             </div>
                             <div>
@@ -1199,7 +1199,7 @@
             }).join('');
         }
         
-        // 刷新日志
+        // Refresh logs
         async function refreshLogs() {
             if (currentTab === 'requests') {
                 await refreshRequestLogs();
@@ -1208,7 +1208,7 @@
             }
         }
         
-        // 刷新请求日志
+        // Refresh request log table
         async function refreshRequestLogs() {
             try {
                 const response = await fetch('/api/logs/requests?limit=50');
@@ -1217,7 +1217,7 @@
                 const tbody = document.getElementById('request-logs');
                 
                 if (logs.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center;">暂无请求日志</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center;">No request logs</td></tr>';
                     return;
                 }
                 
@@ -1235,18 +1235,18 @@
                             <td>${log.input_tokens || 0} / ${log.output_tokens || 0}</td>
                             <td>${duration}</td>
                             <td>
-                                <button class="detail-btn" onclick="viewRequestDetails('${log.request_id}')">详情</button>
+                                <button class="detail-btn" onclick="viewRequestDetails('${log.request_id}')">Details</button>
                             </td>
                         </tr>
                     `;
                 }).join('');
                 
             } catch (error) {
-                console.error('获取请求日志失败:', error);
+                console.error('Failed to load request logs:', error);
             }
         }
         
-        // 刷新错误日志
+        // Refresh error log list
         async function refreshErrorLogs() {
             try {
                 const response = await fetch('/api/logs/errors?limit=30');
@@ -1255,7 +1255,7 @@
                 const container = document.getElementById('error-logs');
                 
                 if (logs.length === 0) {
-                    container.innerHTML = '<div class="empty-state">暂无错误日志</div>';
+                    container.innerHTML = '<div class="empty-state">No error logs</div>';
                     return;
                 }
                 
@@ -1266,92 +1266,92 @@
                         <div class="error-log">
                             <div class="error-type">${log.error_type}</div>
                             <div class="error-message">${log.error_message}</div>
-                            <div class="error-time">${time} - 请求ID: ${log.request_id || 'N/A'}</div>
+                            <div class="error-time">${time} - Request ID: ${log.request_id || 'N/A'}</div>
                         </div>
                     `;
                 }).join('');
                 
             } catch (error) {
-                console.error('获取错误日志失败:', error);
+                console.error('Failed to load error logs:', error);
             }
         }
         
-        // 刷新活跃请求
+        // Refresh active requests
         async function refreshActiveRequests() {
-            // 这里可以调用API获取最新的活跃请求
-            // 暂时通过WebSocket更新
+            // Optional: pull latest active requests via API
+            // Currently driven by WebSocket updates
         }
         
-        // 切换标签页
+        // Switch tab view
         function switchTab(tab) {
             currentTab = tab;
             
-            // 更新标签样式
+            // Update tab styles
             document.querySelectorAll('.tab').forEach(t => {
                 t.classList.remove('active');
             });
             event.target.classList.add('active');
             
-            // 切换内容
+            // Swap table content
             document.getElementById('requests-tab').style.display = tab === 'requests' ? 'block' : 'none';
             document.getElementById('errors-tab').style.display = tab === 'errors' ? 'block' : 'none';
             
             refreshLogs();
         }
         
-        // 查看请求详情
+        // View request detail
         async function viewRequestDetails(requestId) {
             const modal = document.getElementById('detailModal');
             const modalBody = document.getElementById('modalBody');
             
             modal.style.display = 'block';
-            modalBody.innerHTML = '<div class="empty-state">加载中...</div>';
+            modalBody.innerHTML = '<div class="empty-state">Loading...</div>';
             
             try {
                 const response = await fetch(`/api/request/${requestId}`);
                 if (!response.ok) {
-                    throw new Error('请求详情不存在');
+                    throw new Error('Request details not found');
                 }
                 
                 const details = await response.json();
                 
                 modalBody.innerHTML = `
                     <div class="detail-section">
-                        <h3>基本信息</h3>
+                        <h3>Basic Information</h3>
                         <div class="detail-item">
-                            <div class="detail-label">请求ID:</div>
+                            <div class="detail-label">Request ID:</div>
                             <div class="detail-value">${details.request_id}</div>
                         </div>
                         <div class="detail-item">
-                            <div class="detail-label">时间:</div>
+                            <div class="detail-label">Timestamp:</div>
                             <div class="detail-value">${new Date(details.timestamp * 1000).toLocaleString()}</div>
                         </div>
                         <div class="detail-item">
-                            <div class="detail-label">模型:</div>
+                            <div class="detail-label">Model:</div>
                             <div class="detail-value">${details.model}</div>
                         </div>
                         <div class="detail-item">
-                            <div class="detail-label">状态:</div>
+                            <div class="detail-label">Status:</div>
                             <div class="detail-value"><span class="status-badge ${details.status === 'success' ? 'success' : 'failed'}">${details.status}</span></div>
                         </div>
                         <div class="detail-item">
-                            <div class="detail-label">耗时:</div>
+                            <div class="detail-label">Duration:</div>
                             <div class="detail-value">${formatDuration(details.duration)}</div>
                         </div>
                         <div class="detail-item">
-                            <div class="detail-label">Token使用:</div>
-                            <div class="detail-value">输入: ${details.input_tokens}, 输出: ${details.output_tokens}</div>
+                            <div class="detail-label">Token usage:</div>
+                            <div class="detail-value">Input: ${details.input_tokens}, Output: ${details.output_tokens}</div>
                         </div>
                         ${details.error ? `
                         <div class="detail-item">
-                            <div class="detail-label">错误:</div>
+                            <div class="detail-label">Error:</div>
                             <div class="detail-value" style="color: #dc2626;">${details.error}</div>
                         </div>
                         ` : ''}
                     </div>
                     
                     <div class="detail-section">
-                        <h3>请求参数</h3>
+                        <h3>Request Parameters</h3>
                         <div class="detail-item">
                             <div class="detail-label">Temperature:</div>
                             <div class="detail-value">${details.request_params.temperature || 'N/A'}</div>
@@ -1365,13 +1365,13 @@
                             <div class="detail-value">${details.request_params.max_tokens || 'N/A'}</div>
                         </div>
                         <div class="detail-item">
-                            <div class="detail-label">流式输出:</div>
-                            <div class="detail-value">${details.request_params.streaming ? '是' : '否'}</div>
+                            <div class="detail-label">Streaming:</div>
+                            <div class="detail-value">${details.request_params.streaming ? 'Yes' : 'No'}</div>
                         </div>
                     </div>
                     
                     <div class="detail-section">
-                        <h3>请求消息</h3>
+                        <h3>Request Messages</h3>
                         ${details.request_messages.map(msg => `
                             <div class="message-box">
                                 <div class="message-role">${msg.role}</div>
@@ -1381,29 +1381,29 @@
                     </div>
                     
                     <div class="detail-section">
-                        <h3>响应内容</h3>
-                        <div class="response-content">${details.response_content || '(无响应内容)'}</div>
+                        <h3>Response Content</h3>
+                        <div class="response-content">${details.response_content || '(no response content)'}</div>
                     </div>
                 `;
                 
             } catch (error) {
-                modalBody.innerHTML = `<div class="empty-state">加载失败: ${error.message}</div>`;
+                modalBody.innerHTML = `<div class="empty-state">Failed to load: ${error.message}</div>`;
             }
         }
         
-        // 关闭模态框
+        // Close modal
         function closeModal() {
             document.getElementById('detailModal').style.display = 'none';
         }
         
-        // 点击模态框外部关闭
+        // Close when clicking outside the modal
         window.onclick = function(event) {
             const modal = document.getElementById('detailModal');
             if (event.target == modal) {
                 modal.style.display = 'none';
             }
         }
-                // 处理告警消息
+                // Process alert messages
         function handleAlert(alert) {
             const container = document.getElementById('alerts-container');
             const alertElement = document.createElement('div');
@@ -1415,34 +1415,34 @@
                 </div>
             `;
             
-            // 如果是第一个告警，清空"暂无告警"
+            // Remove the "No alerts" placeholder on first alert
             if (container.querySelector('.empty-state')) {
                 container.innerHTML = '';
             }
             
-            // 添加到顶部
+            // Prepend new alert to the top
             container.insertBefore(alertElement, container.firstChild);
             
-            // 更新告警计数
+            // Update alert counters
             const count = container.children.length;
             const badge = document.getElementById('alert-count');
             badge.textContent = count;
             badge.style.display = count > 0 ? 'inline-block' : 'none';
             
-            // 只保留最近20个告警
+            // Keep only the most recent 20 alerts
             while (container.children.length > 20) {
                 container.removeChild(container.lastChild);
             }
             
-            // 如果是严重告警，可以添加声音提示
+            // Optionally add sound for severe alerts
             if (alert.severity === 'critical') {
-                // 可选：播放提示音
+                // Optional: play notification sound
                 // const audio = new Audio('alert.mp3');
                 // audio.play();
             }
         }
         
-        // 加载历史告警
+        // Load historical alerts
         async function loadAlerts() {
             try {
                 const response = await fetch('/api/alerts');
@@ -1450,43 +1450,43 @@
                 
                 const container = document.getElementById('alerts-container');
                 if (alerts.length === 0) {
-                    container.innerHTML = '<div class="empty-state">暂无告警</div>';
+                    container.innerHTML = '<div class="empty-state">No alerts yet</div>';
                     document.getElementById('alert-count').style.display = 'none';
                 } else {
                     container.innerHTML = '';
-                    // 反向遍历，最新的在前
+                    // Reverse order to show newest first
                     alerts.reverse().forEach(alert => handleAlert(alert));
                 }
             } catch (error) {
-                console.error('加载告警失败:', error);
+                console.error('Failed to load alerts:', error);
             }
         }
-        // 刷新数据
+        // Refresh data
         function refreshData() {
             refreshStats();
             refreshLogs();
             refreshActiveRequests();
         }
         
-        // 定时刷新
+        // Schedule periodic refreshes
         setInterval(() => {
             refreshStats();
-        }, 5000); // 每5秒刷新统计
+        }, 5000); // Refresh statistics every 5s
         
         setInterval(() => {
             if (currentTab === 'requests') {
                 refreshRequestLogs();
             }
-        }, 10000); // 每10秒刷新日志
+        }, 10000); // Refresh logs every 10s
         
         setInterval(() => {
-            // 不需要频繁刷新告警，因为有WebSocket推送
+            // Alerts auto-update via WebSocket so no frequent polling needed
             // loadAlerts();
-        }, 30000); // 每30秒刷新一次告警历史
-        // === 设置管理功能 ===
+        }, 30000); // Refresh alert history every 30s
+        // === Settings management helpers ===
 let currentConfig = {};
 
-// 切换设置显示
+// Toggle settings visibility
 function toggleSettings() {
     const content = document.getElementById('settings-content');
     if (content.style.display === 'none') {
@@ -1497,59 +1497,59 @@ function toggleSettings() {
     }
 }
 
-// 加载设置
+// Load settings
 async function loadSettings() {
     try {
-        // 获取配置
+        // Fetch configuration
         const configResponse = await fetch('/api/config');
         currentConfig = await configResponse.json();
         
-        // 获取系统信息
+        // Fetch system info
         const infoResponse = await fetch('/api/system/info');
         const systemInfo = await infoResponse.json();
         
-        // 填充网络设置
+        // Populate network fields
         document.getElementById('auto-ip').checked = currentConfig.network.auto_detect_ip !== false;
         document.getElementById('manual-ip').checked = currentConfig.network.auto_detect_ip === false;
         document.getElementById('manual-ip-value').value = currentConfig.network.manual_ip || '';
         toggleIpMode();
         
-        // 显示检测到的IP
+        // Display detected IPs
         const detectedIps = systemInfo.detected_ips || [];
         document.getElementById('detected-ips').innerHTML = 
-            `检测到的IP地址: ${detectedIps.join(', ') || '无'}`;
+            `Detected IPs: ${detectedIps.join(', ') || 'None'}`;
         
-        // 填充请求设置
+        // Populate request settings
         document.getElementById('timeout-seconds').value = currentConfig.request.timeout_seconds;
         document.getElementById('max-concurrent').value = currentConfig.request.max_concurrent_requests;
         
-        // 填充监控设置
+        // Populate monitoring settings
         document.getElementById('error-threshold').value = (currentConfig.monitoring.error_rate_threshold * 100).toFixed(0);
         document.getElementById('response-threshold').value = currentConfig.monitoring.response_time_threshold;
         
-        // 显示当前访问地址
+        // Render current access URLs
         displayCurrentUrls(systemInfo.server_urls);
         
     } catch (error) {
-        console.error('加载设置失败:', error);
-        alert('加载设置失败: ' + error.message);
+        console.error('Failed to load settings:', error);
+        alert('Failed to load settings: ' + error.message);
     }
 }
 
-// 切换IP模式
+// Toggle IP mode
 function toggleIpMode() {
     const isManual = document.getElementById('manual-ip').checked;
     document.getElementById('manual-ip-input').style.display = isManual ? 'block' : 'none';
 }
 
-// 保存网络设置
+// Save network settings
 async function saveNetworkSettings() {
     try {
         const isManual = document.getElementById('manual-ip').checked;
         const manualIp = document.getElementById('manual-ip-value').value.trim();
         
         if (isManual && !manualIp) {
-            alert('请输入IP地址');
+            alert('Please enter an IP address');
             return;
         }
         
@@ -1567,17 +1567,17 @@ async function saveNetworkSettings() {
         });
         
         if (response.ok) {
-            alert('网络设置已保存，刷新页面后生效');
+            alert('Network settings saved. Refresh to apply.');
             loadSettings();
         } else {
-            throw new Error('保存失败');
+            throw new Error('Failed to save');
         }
     } catch (error) {
-        alert('保存失败: ' + error.message);
+        alert('Failed to save: ' + error.message);
     }
 }
 
-// 保存请求设置
+// Save request settings
 async function saveRequestSettings() {
     try {
         const config = {
@@ -1594,17 +1594,17 @@ async function saveRequestSettings() {
         });
         
         if (response.ok) {
-            alert('请求设置已保存');
+            alert('Request settings saved');
             loadSettings();
         } else {
-            throw new Error('保存失败');
+            throw new Error('Failed to save');
         }
     } catch (error) {
-        alert('保存失败: ' + error.message);
+        alert('Failed to save: ' + error.message);
     }
 }
 
-// 保存监控设置
+// Save monitoring settings
 async function saveMonitoringSettings() {
     try {
         const config = {
@@ -1621,32 +1621,32 @@ async function saveMonitoringSettings() {
         });
         
         if (response.ok) {
-            alert('告警设置已保存');
+            alert('Alert settings saved');
             loadSettings();
         } else {
-            throw new Error('保存失败');
+            throw new Error('Failed to save');
         }
     } catch (error) {
-        alert('保存失败: ' + error.message);
+        alert('Failed to save: ' + error.message);
     }
 }
 
-// 显示当前访问地址
+// Show current URLs
 function displayCurrentUrls(urls) {
     const container = document.getElementById('current-urls');
     container.innerHTML = `
-        <div>📍 本地访问: <a href="${urls.local}" target="_blank">${urls.local}</a></div>
-        <div>🌐 局域网访问: <a href="${urls.network}" target="_blank">${urls.network}</a></div>
-        <div>📊 监控面板: <a href="${urls.monitor}" target="_blank">${urls.monitor}</a></div>
+        <div>📍 Local access: <a href="${urls.local}" target="_blank">${urls.local}</a></div>
+        <div>🌐 LAN access: <a href="${urls.network}" target="_blank">${urls.network}</a></div>
+        <div>📊 Monitoring dashboard: <a href="${urls.monitor}" target="_blank">${urls.monitor}</a></div>
         <div>📈 Prometheus: <a href="${urls.metrics}" target="_blank">${urls.metrics}</a></div>
-        <div>🏥 健康检查: <a href="${urls.health}" target="_blank">${urls.health}</a></div>
+        <div>🏥 Health check: <a href="${urls.health}" target="_blank">${urls.health}</a></div>
     `;
 }
 
-        // 初始化
+        // Initialize dashboard
         connectWebSocket();
         refreshData();
-        loadAlerts();  // 加载历史告警
+        loadAlerts();  // Load historical alerts
         
     </script>
 </body>
